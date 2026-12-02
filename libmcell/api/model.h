@@ -143,6 +143,15 @@ public:
     }
   }
 
+  // a new Config would bypass the refusal of changes by the setters of Config
+  void set_config(const Config& new_config_) override {
+    if (initialized) {
+      throw RuntimeError(S("Value ") + NAME_CONFIG + " of " + NAME_CLASS_MODEL +
+          " cannot be set after model was initialized.");
+    }
+    GenModel::set_config(new_config_);
+  }
+
   void dump() const;
 
   const World* get_world() const {

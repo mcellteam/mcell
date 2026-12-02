@@ -114,6 +114,8 @@ void Model::initialize(const bool print_copyright) {
   vec_set_initialized(geometry_objects);
   vec_set_initialized(viz_outputs);
   vec_set_initialized(counts);
+  // only run-control values of config stay settable, see Config in api_config.h
+  config.set_initialized();
 
   world->init_simulation(world->config.get_simulation_start_time());
 
