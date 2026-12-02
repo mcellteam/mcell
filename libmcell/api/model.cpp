@@ -121,6 +121,10 @@ void Model::initialize(const bool print_copyright) {
   // must be done after world initialization
   converter.convert_after_init();
 
+  if (!checkpointed_molecules.empty()) {
+    warn_about_rates_set_before_resume();
+  }
+
   initialize_introspection(this);
 
   // set action for SIGUSR1 and SIGUSR2
@@ -141,6 +145,52 @@ void Model::initialize(const bool print_copyright) {
       "Please acknowledge MCell in your publications.\n"
       "**********************************************************************\n\n";
   }
+}
+
+
+// A rate set before initialize() is used by every molecule that gets its
+// unimolecular reaction time after the resume, but molecules restored from a
+// checkpoint keep the times drawn with the previous rate. Bimolecular rates need
+// no warning because their reaction probabilities are computed by initialize().
+void Model::warn_about_rates_set_before_resume() {
+  for (const auto& rr: reaction_rules) {
+    if (rr->fwd_rate_changed_before_initialize()) {
+      warn_about_rate_set_before_resume(rr->name, NAME_FWD_RATE, rr->fwd_rxn_rule_id);
+    }
+    if (rr->rev_rate_changed_before_initialize() && rr->rev_rxn_rule_id != BNG::RXN_RULE_ID_INVALID) {
+      warn_about_rate_set_before_resume(rr->name, NAME_REV_RATE, rr->rev_rxn_rule_id);
+    }
+  }
+}
+
+
+void Model::warn_about_rate_set_before_resume(
+    const std::string& rule_name, const char* rate_name, const BNG::rxn_rule_id_t rxn_rule_id) {
+
+  BNG::RxnRule* rxn = world->get_all_rxns().get(rxn_rule_id);
+  if (!rxn->is_unimol()) {
+    return;
+  }
+
+  // all molecules present right after initialize() were restored from the checkpoint
+  uint64_t num_restored = 0;
+  for (Partition& p: world->get_partitions()) {
+    for (const MCell::Molecule& m: p.get_molecules()) {
+      if (!m.is_defunct() && rxn->species_can_be_reactant(m.species_id, world->get_all_species())) {
+        num_restored++;
+      }
+    }
+  }
+  if (num_restored == 0) {
+    return;
+  }
+
+  warns() <<
+      rate_name << " of " << NAME_CLASS_REACTION_RULE << " " << rule_name << " was set before " <<
+      NAME_CLASS_MODEL << "." << NAME_INITIALIZE << "() of a model resumed from a checkpoint. " <<
+      num_restored << " molecules restored from the checkpoint keep the reaction times drawn with " <<
+      "the previous rate. To apply the new rate to them, set " << rate_name << " after " <<
+      NAME_CLASS_MODEL << "." << NAME_INITIALIZE << "().\n";
 }
 
 

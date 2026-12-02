@@ -156,6 +156,10 @@ private:
   void update_api_vertex_position_using_vertex_move(
       const VertexMoveInfo& move_info);
 
+  void warn_about_rates_set_before_resume();
+  void warn_about_rate_set_before_resume(
+      const std::string& rule_name, const char* rate_name, const BNG::rxn_rule_id_t rxn_rule_id);
+
   void export_data_model_viz_or_full(
       const std::string& file,
       const bool only_for_visualization,

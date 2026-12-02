@@ -139,6 +139,10 @@ void ReactionRule::set_fwd_rate(const double new_fwd_rate_) {
     fwd_rate = new_fwd_rate_;
   }
   else {
+    if (!fwd_rate_set_before_initialize) {
+      fwd_rate_set_before_initialize = true;
+      fwd_rate_replaced_before_initialize = fwd_rate;
+    }
     cached_data_are_uptodate = false;
     fwd_rate = new_fwd_rate_;
   }
@@ -160,6 +164,10 @@ void ReactionRule::set_rev_rate(const double new_rev_rate_) {
     rev_rate = new_rev_rate_;
   }
   else {
+    if (!rev_rate_set_before_initialize) {
+      rev_rate_set_before_initialize = true;
+      rev_rate_replaced_before_initialize = rev_rate;
+    }
     cached_data_are_uptodate = false;
     rev_rate = new_rev_rate_;
   }

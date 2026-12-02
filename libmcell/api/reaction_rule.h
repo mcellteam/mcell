@@ -35,6 +35,10 @@ public:
     rev_rxn_rule_id = BNG::RXN_RULE_ID_INVALID;
     // is_initialized() tests world, so it must not be left uninitialized
     world = nullptr;
+    fwd_rate_set_before_initialize = false;
+    fwd_rate_replaced_before_initialize = FLT_UNSET;
+    rev_rate_set_before_initialize = false;
+    rev_rate_replaced_before_initialize = FLT_UNSET;
   }
 
   void check_semantics() const override {
@@ -111,8 +115,25 @@ public:
   BNG::rxn_rule_id_t rev_rxn_rule_id;
   World* world;
 
+  // whether fwd_rate or rev_rate was set before Model.initialize() to a value
+  // different from the one the first such set replaced; Model.initialize() of a
+  // resumed model warns about these, because molecules restored from a checkpoint
+  // keep their saved unimolecular reaction times
+  bool fwd_rate_changed_before_initialize() const {
+    return fwd_rate_set_before_initialize && fwd_rate != fwd_rate_replaced_before_initialize;
+  }
+  bool rev_rate_changed_before_initialize() const {
+    return rev_rate_set_before_initialize && rev_rate != rev_rate_replaced_before_initialize;
+  }
+
 private:
   void update_reaction_rate(const BNG::rxn_rule_id_t rxn_rule_id, const double new_rate);
+
+  // the value replaced by the first set of fwd_rate or rev_rate before Model.initialize()
+  bool fwd_rate_set_before_initialize;
+  double fwd_rate_replaced_before_initialize;
+  bool rev_rate_set_before_initialize;
+  double rev_rate_replaced_before_initialize;
 };
 
 } // namespace API
