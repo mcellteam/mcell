@@ -33,6 +33,8 @@ public:
   void set_all_custom_attributes_to_default() override {
     fwd_rxn_rule_id = BNG::RXN_RULE_ID_INVALID;
     rev_rxn_rule_id = BNG::RXN_RULE_ID_INVALID;
+    // is_initialized() tests world, so it must not be left uninitialized
+    world = nullptr;
   }
 
   void check_semantics() const override {
