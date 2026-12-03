@@ -87,7 +87,7 @@ public:
   double diffusion_constant_2d;
   virtual void set_diffusion_constant_2d(const double new_diffusion_constant_2d_) {
     if (initialized) {
-      throw RuntimeError("Value 'diffusion_constant_2d' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'diffusion_constant_2d' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -101,7 +101,7 @@ public:
   double diffusion_constant_3d;
   virtual void set_diffusion_constant_3d(const double new_diffusion_constant_3d_) {
     if (initialized) {
-      throw RuntimeError("Value 'diffusion_constant_3d' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'diffusion_constant_3d' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -115,7 +115,7 @@ public:
   double custom_time_step;
   virtual void set_custom_time_step(const double new_custom_time_step_) {
     if (initialized) {
-      throw RuntimeError("Value 'custom_time_step' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'custom_time_step' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -129,7 +129,7 @@ public:
   double custom_space_step;
   virtual void set_custom_space_step(const double new_custom_space_step_) {
     if (initialized) {
-      throw RuntimeError("Value 'custom_space_step' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'custom_space_step' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -143,7 +143,7 @@ public:
   bool target_only;
   virtual void set_target_only(const bool new_target_only_) {
     if (initialized) {
-      throw RuntimeError("Value 'target_only' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'target_only' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;

@@ -94,7 +94,7 @@ public:
   Vec2 pos;
   virtual void set_pos(const Vec2& new_pos_) {
     if (initialized) {
-      throw RuntimeError("Value 'pos' of " + class_name + " "
+      throw RuntimeError("Value 'pos' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -108,7 +108,7 @@ public:
   Orientation orientation;
   virtual void set_orientation(const Orientation new_orientation_) {
     if (initialized) {
-      throw RuntimeError("Value 'orientation' of " + class_name + " "
+      throw RuntimeError("Value 'orientation' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -122,7 +122,7 @@ public:
   std::shared_ptr<GeometryObject> geometry_object;
   virtual void set_geometry_object(std::shared_ptr<GeometryObject> new_geometry_object_) {
     if (initialized) {
-      throw RuntimeError("Value 'geometry_object' of " + class_name + " "
+      throw RuntimeError("Value 'geometry_object' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -136,7 +136,7 @@ public:
   int wall_index;
   virtual void set_wall_index(const int new_wall_index_) {
     if (initialized) {
-      throw RuntimeError("Value 'wall_index' of " + class_name + " "
+      throw RuntimeError("Value 'wall_index' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -150,7 +150,7 @@ public:
   int grid_tile_index;
   virtual void set_grid_tile_index(const int new_grid_tile_index_) {
     if (initialized) {
-      throw RuntimeError("Value 'grid_tile_index' of " + class_name + " "
+      throw RuntimeError("Value 'grid_tile_index' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;

@@ -79,7 +79,7 @@ public:
   std::shared_ptr<Complex> species_pattern;
   virtual void set_species_pattern(std::shared_ptr<Complex> new_species_pattern_) {
     if (initialized) {
-      throw RuntimeError("Value 'species_pattern' of " + class_name + " "
+      throw RuntimeError("Value 'species_pattern' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -93,7 +93,7 @@ public:
   std::shared_ptr<Complex> molecules_pattern;
   virtual void set_molecules_pattern(std::shared_ptr<Complex> new_molecules_pattern_) {
     if (initialized) {
-      throw RuntimeError("Value 'molecules_pattern' of " + class_name + " "
+      throw RuntimeError("Value 'molecules_pattern' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -107,7 +107,7 @@ public:
   std::shared_ptr<ReactionRule> reaction_rule;
   virtual void set_reaction_rule(std::shared_ptr<ReactionRule> new_reaction_rule_) {
     if (initialized) {
-      throw RuntimeError("Value 'reaction_rule' of " + class_name + " "
+      throw RuntimeError("Value 'reaction_rule' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -121,7 +121,7 @@ public:
   std::shared_ptr<Region> region;
   virtual void set_region(std::shared_ptr<Region> new_region_) {
     if (initialized) {
-      throw RuntimeError("Value 'region' of " + class_name + " "
+      throw RuntimeError("Value 'region' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -135,7 +135,7 @@ public:
   ExprNodeType node_type;
   virtual void set_node_type(const ExprNodeType new_node_type_) {
     if (initialized) {
-      throw RuntimeError("Value 'node_type' of " + class_name + " "
+      throw RuntimeError("Value 'node_type' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -149,7 +149,7 @@ public:
   std::shared_ptr<CountTerm> left_node;
   virtual void set_left_node(std::shared_ptr<CountTerm> new_left_node_) {
     if (initialized) {
-      throw RuntimeError("Value 'left_node' of " + class_name + " "
+      throw RuntimeError("Value 'left_node' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -163,7 +163,7 @@ public:
   std::shared_ptr<CountTerm> right_node;
   virtual void set_right_node(std::shared_ptr<CountTerm> new_right_node_) {
     if (initialized) {
-      throw RuntimeError("Value 'right_node' of " + class_name + " "
+      throw RuntimeError("Value 'right_node' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -177,7 +177,7 @@ public:
   uint64_t initial_reactions_count;
   virtual void set_initial_reactions_count(const uint64_t new_initial_reactions_count_) {
     if (initialized) {
-      throw RuntimeError("Value 'initial_reactions_count' of " + class_name + " "
+      throw RuntimeError("Value 'initial_reactions_count' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;

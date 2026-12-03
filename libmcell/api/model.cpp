@@ -114,6 +114,8 @@ void Model::initialize(const bool print_copyright) {
   vec_set_initialized(geometry_objects);
   vec_set_initialized(viz_outputs);
   vec_set_initialized(counts);
+  // molecule types that no species uses; the others are also marked through their species
+  vec_set_initialized(elementary_molecule_types);
   // only run-control values of config stay settable, see Config in api_config.h
   config.set_initialized();
 
@@ -209,6 +211,8 @@ uint64_t Model::run_iterations(const double iterations) {
 
 
 void Model::end_simulation(const bool print_final_report) {
+  error_if_not_initialized(NAME_END_SIMULATION);
+
   // the first argument specifies that the last mol/rxn count and viz_output events will be run
   // cannot call callbacks anymore (no diffusion event is executed)
   world->end_simulation(print_final_report);
@@ -219,6 +223,7 @@ void Model::end_simulation(const bool print_final_report) {
 
 
 void Model::dump_internal_state(const bool with_geometry) {
+  error_if_not_initialized(NAME_DUMP_INTERNAL_STATE);
   world->dump(with_geometry);
 }
 
@@ -454,6 +459,7 @@ void Model::update_api_vertex_position_using_vertex_move(
 std::vector<std::shared_ptr<WallWallHitInfo>> Model::apply_vertex_moves(
     const bool collect_wall_wall_hits,
     const bool randomize_order) {
+  error_if_not_initialized(NAME_APPLY_VERTEX_MOVES);
 
   // run the actual vertex update
   std::set<GeometryObjectWallUnorderedPair> colliding_walls;
@@ -502,6 +508,7 @@ std::vector<std::shared_ptr<WallWallHitInfo>> Model::apply_vertex_moves(
 
 
 void Model::pair_molecules(const int id1, const int id2) {
+  error_if_not_initialized(NAME_PAIR_MOLECULES);
   Partition& p = world->get_partition(PARTITION_ID_INITIAL);
 
   string res = p.pair_molecules(id1, id2);
@@ -512,6 +519,7 @@ void Model::pair_molecules(const int id1, const int id2) {
 
 
 void Model::unpair_molecules(const int id1, const int id2) {
+  error_if_not_initialized(NAME_UNPAIR_MOLECULES);
   Partition& p = world->get_partition(PARTITION_ID_INITIAL);
 
   string res = p.unpair_molecules(id1, id2);
@@ -522,6 +530,7 @@ void Model::unpair_molecules(const int id1, const int id2) {
 
 
 int Model::get_paired_molecule(const int id) {
+  error_if_not_initialized(NAME_GET_PAIRED_MOLECULE);
   Partition& p = world->get_partition(PARTITION_ID_INITIAL);
 
   molecule_id_t res = p.get_paired_molecule(id);
@@ -535,6 +544,7 @@ int Model::get_paired_molecule(const int id) {
 
 
 std::map<uint, uint> Model::get_paired_molecules() {
+  error_if_not_initialized(NAME_GET_PAIRED_MOLECULES);
   Partition& p = world->get_partition(PARTITION_ID_INITIAL);
 
   return p.get_paired_molecules();
@@ -677,16 +687,17 @@ void Model::schedule_checkpoint(
     const bool continue_simulation,
     const std::string& custom_dir) {
 
+  // checked first because world is null before initialization;
+  // 'initialized' uses a simple type, therefore writes are atomic
+  if (!initialized) {
+    throw RuntimeError(S("Method ") + NAME_SCHEDULE_CHECKPOINT + " cannot be called before model initialization.");
+  }
+
   // NOTE: accessing current iteration value asynchronously,
   // it is a 64-bit integer so write is done atomically with a single instruction
   uint64_t current_it = world->stats.get_current_iteration();
   if (iteration != 0 && iteration < current_it) {
     throw RuntimeError(S("Method ") + NAME_SCHEDULE_CHECKPOINT + " - cannot schedule checkpoint to the past.");
-  }
-
-  // same as above - 'initialized' uses a simple type, therefore writes are atomic
-  if (!initialized) {
-    throw RuntimeError(S("Method ") + NAME_SCHEDULE_CHECKPOINT + " cannot be called before model initialization.");
   }
 
   // prepare context for callback
@@ -721,6 +732,11 @@ void Model::add_reaction_rule(std::shared_ptr<ReactionRule> r) {
 void Model::add_surface_class(std::shared_ptr<SurfaceClass> sc) {
   error_if_initialized(NAME_CLASS_SURFACE_CLASS);
   Subsystem::add_surface_class(sc);
+}
+
+void Model::add_elementary_molecule_type(std::shared_ptr<ElementaryMoleculeType> mt) {
+  error_if_initialized(NAME_CLASS_ELEMENTARY_MOLECULE_TYPE);
+  Subsystem::add_elementary_molecule_type(mt);
 }
 
 void Model::add_release_site(std::shared_ptr<ReleaseSite> s) {

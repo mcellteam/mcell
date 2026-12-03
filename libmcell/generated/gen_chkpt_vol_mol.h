@@ -85,7 +85,7 @@ public:
   Vec3 pos;
   virtual void set_pos(const Vec3& new_pos_) {
     if (initialized) {
-      throw RuntimeError("Value 'pos' of " + class_name + " "
+      throw RuntimeError("Value 'pos' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;

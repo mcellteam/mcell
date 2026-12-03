@@ -64,7 +64,7 @@ public:
   std::shared_ptr<GeometryObject> geometry_object;
   virtual void set_geometry_object(std::shared_ptr<GeometryObject> new_geometry_object_) {
     if (initialized) {
-      throw RuntimeError("Value 'geometry_object' of " + class_name + " "
+      throw RuntimeError("Value 'geometry_object' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -78,7 +78,7 @@ public:
   int wall_index;
   virtual void set_wall_index(const int new_wall_index_) {
     if (initialized) {
-      throw RuntimeError("Value 'wall_index' of " + class_name + " "
+      throw RuntimeError("Value 'wall_index' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -92,7 +92,7 @@ public:
   std::vector<std::vector<double>> vertices;
   virtual void set_vertices(const std::vector<std::vector<double>> new_vertices_) {
     if (initialized) {
-      throw RuntimeError("Value 'vertices' of " + class_name + " "
+      throw RuntimeError("Value 'vertices' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -106,7 +106,7 @@ public:
   double area;
   virtual void set_area(const double new_area_) {
     if (initialized) {
-      throw RuntimeError("Value 'area' of " + class_name + " "
+      throw RuntimeError("Value 'area' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -120,7 +120,7 @@ public:
   std::vector<double> unit_normal;
   virtual void set_unit_normal(const std::vector<double> new_unit_normal_) {
     if (initialized) {
-      throw RuntimeError("Value 'unit_normal' of " + class_name + " "
+      throw RuntimeError("Value 'unit_normal' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -134,7 +134,7 @@ public:
   bool is_movable;
   virtual void set_is_movable(const bool new_is_movable_) {
     if (initialized) {
-      throw RuntimeError("Value 'is_movable' of " + class_name + " "
+      throw RuntimeError("Value 'is_movable' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;

@@ -140,6 +140,11 @@ void Partition::update_walls_per_subpart(const WallsWithTheirMovesMap& walls_wit
 template<typename T>
 static void randomize_vector(rng_state& rng, std::vector<T>& vec) {
   uint n = vec.size();
+  // nothing to reorder; for an empty vector, n-1 below would wrap around
+  // and the loop would read far past the end
+  if (n < 2) {
+    return;
+  }
   for (uint i = n-1; i > 0; --i) {
 
     double rand = rng_dbl(&rng);

@@ -28,6 +28,13 @@ using namespace std;
 namespace MCell {
 namespace API {
 
+// world is null until Model.initialize() calls initialize_introspection
+static void error_if_not_initialized(const World* world, const char* method_name) {
+  if (world == nullptr) {
+    throw RuntimeError(S("Model must be initialized before calling ") + method_name + ".");
+  }
+}
+
 static void object_is_set_and_initialized(std::shared_ptr<GeometryObject> object) {
   if (!is_set(object)) {
     throw ValueError(S("Argument passed as ") + NAME_CLASS_GEOMETRY_OBJECT + " must not be None.");
@@ -43,6 +50,8 @@ void Introspection::initialize_introspection(Model* model_) {
 
 
 std::vector<int> Introspection::get_molecule_ids(std::shared_ptr<Complex> pattern) {
+  error_if_not_initialized(world, NAME_GET_MOLECULE_IDS);
+
   std::vector<int> res;
 
   // NOTE: some caching might be useful here if this function is called often
@@ -101,6 +110,7 @@ std::vector<int> Introspection::get_molecule_ids(std::shared_ptr<Complex> patter
 
 
 std::shared_ptr<API::Molecule> Introspection::get_molecule(const int id) {
+  error_if_not_initialized(world, NAME_GET_MOLECULE);
   std::shared_ptr<API::Molecule> res;
   Partition& p = world->get_partition(PARTITION_ID_INITIAL);
   if (!p.does_molecule_exist(id)) {
@@ -138,6 +148,7 @@ std::shared_ptr<API::Molecule> Introspection::get_molecule(const int id) {
 
 
 std::string Introspection::get_species_name(const int species_id) {
+  error_if_not_initialized(world, NAME_GET_SPECIES_NAME);
   if (!world->get_all_species().is_valid_id(species_id)) {
     throw RuntimeError("Species with id " + to_string(species_id) + " does not exist.");
   }

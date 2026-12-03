@@ -121,6 +121,7 @@ public:
   void add_reaction_rule(std::shared_ptr<ReactionRule> r) override;
 
   void add_surface_class(std::shared_ptr<SurfaceClass> sc) override;
+  void add_elementary_molecule_type(std::shared_ptr<ElementaryMoleculeType> mt) override;
   void add_release_site(std::shared_ptr<ReleaseSite> s) override;
   void add_geometry_object(std::shared_ptr<GeometryObject> o) override;
 
@@ -140,6 +141,14 @@ public:
   void error_if_initialized(const char* what) {
     if (initialized) {
       throw RuntimeError(S("It is not possible to add ") + what + " once a model was initialized.");
+    }
+  }
+
+  // for the methods that use the simulation, which Model.initialize() creates;
+  // without this check they would dereference a null world
+  void error_if_not_initialized(const char* method_name) const {
+    if (!initialized) {
+      throw RuntimeError(S("Model must be initialized before calling ") + method_name + ".");
     }
   }
 

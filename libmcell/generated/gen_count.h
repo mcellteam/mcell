@@ -73,7 +73,7 @@ public:
   std::string file_name;
   virtual void set_file_name(const std::string& new_file_name_) {
     if (initialized) {
-      throw RuntimeError("Value 'file_name' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'file_name' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -87,7 +87,7 @@ public:
   std::shared_ptr<CountTerm> expression;
   virtual void set_expression(std::shared_ptr<CountTerm> new_expression_) {
     if (initialized) {
-      throw RuntimeError("Value 'expression' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'expression' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -101,7 +101,7 @@ public:
   double multiplier;
   virtual void set_multiplier(const double new_multiplier_) {
     if (initialized) {
-      throw RuntimeError("Value 'multiplier' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'multiplier' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -115,7 +115,7 @@ public:
   double every_n_timesteps;
   virtual void set_every_n_timesteps(const double new_every_n_timesteps_) {
     if (initialized) {
-      throw RuntimeError("Value 'every_n_timesteps' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'every_n_timesteps' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -129,7 +129,7 @@ public:
   CountOutputFormat output_format;
   virtual void set_output_format(const CountOutputFormat new_output_format_) {
     if (initialized) {
-      throw RuntimeError("Value 'output_format' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'output_format' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;

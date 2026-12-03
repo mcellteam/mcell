@@ -70,7 +70,7 @@ public:
   double release_interval;
   virtual void set_release_interval(const double new_release_interval_) {
     if (initialized) {
-      throw RuntimeError("Value 'release_interval' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'release_interval' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -84,7 +84,7 @@ public:
   double train_duration;
   virtual void set_train_duration(const double new_train_duration_) {
     if (initialized) {
-      throw RuntimeError("Value 'train_duration' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'train_duration' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -98,7 +98,7 @@ public:
   double train_interval;
   virtual void set_train_interval(const double new_train_interval_) {
     if (initialized) {
-      throw RuntimeError("Value 'train_interval' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'train_interval' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -112,7 +112,7 @@ public:
   int number_of_trains;
   virtual void set_number_of_trains(const int new_number_of_trains_) {
     if (initialized) {
-      throw RuntimeError("Value 'number_of_trains' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'number_of_trains' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;

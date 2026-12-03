@@ -108,7 +108,7 @@ public:
   int seed;
   virtual void set_seed(const int new_seed_) {
     if (initialized) {
-      throw RuntimeError("Value 'seed' of " + class_name + " "
+      throw RuntimeError("Value 'seed' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -122,7 +122,7 @@ public:
   double time_step;
   virtual void set_time_step(const double new_time_step_) {
     if (initialized) {
-      throw RuntimeError("Value 'time_step' of " + class_name + " "
+      throw RuntimeError("Value 'time_step' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -136,7 +136,7 @@ public:
   bool use_bng_units;
   virtual void set_use_bng_units(const bool new_use_bng_units_) {
     if (initialized) {
-      throw RuntimeError("Value 'use_bng_units' of " + class_name + " "
+      throw RuntimeError("Value 'use_bng_units' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -150,7 +150,7 @@ public:
   double surface_grid_density;
   virtual void set_surface_grid_density(const double new_surface_grid_density_) {
     if (initialized) {
-      throw RuntimeError("Value 'surface_grid_density' of " + class_name + " "
+      throw RuntimeError("Value 'surface_grid_density' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -164,7 +164,7 @@ public:
   double interaction_radius;
   virtual void set_interaction_radius(const double new_interaction_radius_) {
     if (initialized) {
-      throw RuntimeError("Value 'interaction_radius' of " + class_name + " "
+      throw RuntimeError("Value 'interaction_radius' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -178,7 +178,7 @@ public:
   double intermembrane_interaction_radius;
   virtual void set_intermembrane_interaction_radius(const double new_intermembrane_interaction_radius_) {
     if (initialized) {
-      throw RuntimeError("Value 'intermembrane_interaction_radius' of " + class_name + " "
+      throw RuntimeError("Value 'intermembrane_interaction_radius' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -192,7 +192,7 @@ public:
   double vacancy_search_distance;
   virtual void set_vacancy_search_distance(const double new_vacancy_search_distance_) {
     if (initialized) {
-      throw RuntimeError("Value 'vacancy_search_distance' of " + class_name + " "
+      throw RuntimeError("Value 'vacancy_search_distance' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -206,7 +206,7 @@ public:
   bool center_molecules_on_grid;
   virtual void set_center_molecules_on_grid(const bool new_center_molecules_on_grid_) {
     if (initialized) {
-      throw RuntimeError("Value 'center_molecules_on_grid' of " + class_name + " "
+      throw RuntimeError("Value 'center_molecules_on_grid' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -220,7 +220,7 @@ public:
   double partition_dimension;
   virtual void set_partition_dimension(const double new_partition_dimension_) {
     if (initialized) {
-      throw RuntimeError("Value 'partition_dimension' of " + class_name + " "
+      throw RuntimeError("Value 'partition_dimension' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -234,7 +234,7 @@ public:
   std::vector<double> initial_partition_origin;
   virtual void set_initial_partition_origin(const std::vector<double> new_initial_partition_origin_) {
     if (initialized) {
-      throw RuntimeError("Value 'initial_partition_origin' of " + class_name + " "
+      throw RuntimeError("Value 'initial_partition_origin' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -248,7 +248,7 @@ public:
   double subpartition_dimension;
   virtual void set_subpartition_dimension(const double new_subpartition_dimension_) {
     if (initialized) {
-      throw RuntimeError("Value 'subpartition_dimension' of " + class_name + " "
+      throw RuntimeError("Value 'subpartition_dimension' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -262,7 +262,7 @@ public:
   double total_iterations;
   virtual void set_total_iterations(const double new_total_iterations_) {
     if (initialized) {
-      throw RuntimeError("Value 'total_iterations' of " + class_name + " "
+      throw RuntimeError("Value 'total_iterations' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -276,7 +276,7 @@ public:
   bool check_overlapped_walls;
   virtual void set_check_overlapped_walls(const bool new_check_overlapped_walls_) {
     if (initialized) {
-      throw RuntimeError("Value 'check_overlapped_walls' of " + class_name + " "
+      throw RuntimeError("Value 'check_overlapped_walls' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -290,7 +290,7 @@ public:
   int reaction_class_cleanup_periodicity;
   virtual void set_reaction_class_cleanup_periodicity(const int new_reaction_class_cleanup_periodicity_) {
     if (initialized) {
-      throw RuntimeError("Value 'reaction_class_cleanup_periodicity' of " + class_name + " "
+      throw RuntimeError("Value 'reaction_class_cleanup_periodicity' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -304,7 +304,7 @@ public:
   int species_cleanup_periodicity;
   virtual void set_species_cleanup_periodicity(const int new_species_cleanup_periodicity_) {
     if (initialized) {
-      throw RuntimeError("Value 'species_cleanup_periodicity' of " + class_name + " "
+      throw RuntimeError("Value 'species_cleanup_periodicity' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -318,7 +318,7 @@ public:
   int molecules_order_random_shuffle_periodicity;
   virtual void set_molecules_order_random_shuffle_periodicity(const int new_molecules_order_random_shuffle_periodicity_) {
     if (initialized) {
-      throw RuntimeError("Value 'molecules_order_random_shuffle_periodicity' of " + class_name + " "
+      throw RuntimeError("Value 'molecules_order_random_shuffle_periodicity' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -332,7 +332,7 @@ public:
   bool sort_molecules;
   virtual void set_sort_molecules(const bool new_sort_molecules_) {
     if (initialized) {
-      throw RuntimeError("Value 'sort_molecules' of " + class_name + " "
+      throw RuntimeError("Value 'sort_molecules' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -346,7 +346,7 @@ public:
   int memory_limit_gb;
   virtual void set_memory_limit_gb(const int new_memory_limit_gb_) {
     if (initialized) {
-      throw RuntimeError("Value 'memory_limit_gb' of " + class_name + " "
+      throw RuntimeError("Value 'memory_limit_gb' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -360,7 +360,7 @@ public:
   uint64_t initial_iteration;
   virtual void set_initial_iteration(const uint64_t new_initial_iteration_) {
     if (initialized) {
-      throw RuntimeError("Value 'initial_iteration' of " + class_name + " "
+      throw RuntimeError("Value 'initial_iteration' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -374,7 +374,7 @@ public:
   double initial_time;
   virtual void set_initial_time(const double new_initial_time_) {
     if (initialized) {
-      throw RuntimeError("Value 'initial_time' of " + class_name + " "
+      throw RuntimeError("Value 'initial_time' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -388,7 +388,7 @@ public:
   std::shared_ptr<RngState> initial_rng_state;
   virtual void set_initial_rng_state(std::shared_ptr<RngState> new_initial_rng_state_) {
     if (initialized) {
-      throw RuntimeError("Value 'initial_rng_state' of " + class_name + " "
+      throw RuntimeError("Value 'initial_rng_state' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -402,7 +402,7 @@ public:
   bool append_to_count_output_data;
   virtual void set_append_to_count_output_data(const bool new_append_to_count_output_data_) {
     if (initialized) {
-      throw RuntimeError("Value 'append_to_count_output_data' of " + class_name + " "
+      throw RuntimeError("Value 'append_to_count_output_data' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -416,7 +416,7 @@ public:
   bool continue_after_sigalrm;
   virtual void set_continue_after_sigalrm(const bool new_continue_after_sigalrm_) {
     if (initialized) {
-      throw RuntimeError("Value 'continue_after_sigalrm' of " + class_name + " "
+      throw RuntimeError("Value 'continue_after_sigalrm' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;

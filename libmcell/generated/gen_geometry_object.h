@@ -98,7 +98,7 @@ public:
   std::vector<std::vector<double>> vertex_list;
   virtual void set_vertex_list(const std::vector<std::vector<double>> new_vertex_list_) {
     if (initialized) {
-      throw RuntimeError("Value 'vertex_list' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'vertex_list' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -112,7 +112,7 @@ public:
   std::vector<std::vector<int>> wall_list;
   virtual void set_wall_list(const std::vector<std::vector<int>> new_wall_list_) {
     if (initialized) {
-      throw RuntimeError("Value 'wall_list' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'wall_list' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -126,7 +126,7 @@ public:
   bool is_bngl_compartment;
   virtual void set_is_bngl_compartment(const bool new_is_bngl_compartment_) {
     if (initialized) {
-      throw RuntimeError("Value 'is_bngl_compartment' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'is_bngl_compartment' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -140,7 +140,7 @@ public:
   std::string surface_compartment_name;
   virtual void set_surface_compartment_name(const std::string& new_surface_compartment_name_) {
     if (initialized) {
-      throw RuntimeError("Value 'surface_compartment_name' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'surface_compartment_name' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -154,7 +154,7 @@ public:
   std::vector<std::shared_ptr<SurfaceRegion>> surface_regions;
   virtual void set_surface_regions(const std::vector<std::shared_ptr<SurfaceRegion>> new_surface_regions_) {
     if (initialized) {
-      throw RuntimeError("Value 'surface_regions' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'surface_regions' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -168,7 +168,7 @@ public:
   std::shared_ptr<SurfaceClass> surface_class;
   virtual void set_surface_class(std::shared_ptr<SurfaceClass> new_surface_class_) {
     if (initialized) {
-      throw RuntimeError("Value 'surface_class' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'surface_class' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -182,7 +182,7 @@ public:
   std::vector<std::shared_ptr<InitialSurfaceRelease>> initial_surface_releases;
   virtual void set_initial_surface_releases(const std::vector<std::shared_ptr<InitialSurfaceRelease>> new_initial_surface_releases_) {
     if (initialized) {
-      throw RuntimeError("Value 'initial_surface_releases' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'initial_surface_releases' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -196,7 +196,7 @@ public:
   std::shared_ptr<Color> initial_color;
   virtual void set_initial_color(std::shared_ptr<Color> new_initial_color_) {
     if (initialized) {
-      throw RuntimeError("Value 'initial_color' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'initial_color' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;

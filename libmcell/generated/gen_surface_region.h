@@ -87,7 +87,7 @@ public:
   std::vector<int> wall_indices;
   virtual void set_wall_indices(const std::vector<int> new_wall_indices_) {
     if (initialized) {
-      throw RuntimeError("Value 'wall_indices' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'wall_indices' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -101,7 +101,7 @@ public:
   std::shared_ptr<SurfaceClass> surface_class;
   virtual void set_surface_class(std::shared_ptr<SurfaceClass> new_surface_class_) {
     if (initialized) {
-      throw RuntimeError("Value 'surface_class' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'surface_class' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -115,7 +115,7 @@ public:
   std::vector<std::shared_ptr<InitialSurfaceRelease>> initial_surface_releases;
   virtual void set_initial_surface_releases(const std::vector<std::shared_ptr<InitialSurfaceRelease>> new_initial_surface_releases_) {
     if (initialized) {
-      throw RuntimeError("Value 'initial_surface_releases' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'initial_surface_releases' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -129,7 +129,7 @@ public:
   std::shared_ptr<Color> initial_color;
   virtual void set_initial_color(std::shared_ptr<Color> new_initial_color_) {
     if (initialized) {
-      throw RuntimeError("Value 'initial_color' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'initial_color' of " + get_object_description() + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;

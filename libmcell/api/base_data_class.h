@@ -41,8 +41,25 @@ public:
   // every object defined by the MCell API might have its name
   std::string name;
   virtual void set_name(const std::string& name_) {
+    // refused like the other values: the simulation keeps the name that
+    // Model.initialize() read, while the next checkpoint would save the new one
+    if (initialized) {
+      throw RuntimeError("Value 'name' of " + get_object_description() + " cannot be set after model was initialized.");
+    }
     cached_data_are_uptodate = false;
     name = name_;
+  }
+
+  // names this object in the messages of setters that refuse a change after
+  // Model.initialize(): "object with name a (class Species)" when it has a name,
+  // "Config" when it has none
+  std::string get_object_description() const {
+    if (is_set(name)) {
+      return "object with name " + name + " (class " + class_name + ")";
+    }
+    else {
+      return class_name;
+    }
   }
   virtual const std::string& get_name() const {
     cached_data_are_uptodate = false; // might be modified in theory
