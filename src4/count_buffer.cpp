@@ -12,8 +12,9 @@
 
 #include "count_buffer.h"
 
-#include <iomanip>
-#include <sstream>
+#include <array>
+#include <charconv>
+#include <system_error>
 
 #include "logging.h"
 #include "util.h"
@@ -22,42 +23,41 @@
 
 using namespace std;
 
-const uint GDAT_COLUMN_WIDTH = 14;
+// significant digits of the numbers in count files: integer counts stay exact
+// up to 1e15, and other values get the digits a double holds without binary noise
+constexpr int COUNT_SIGNIFICANT_DIGITS = 15;
+
+// a .gdat number in scientific notation, d.dddddddddddddde+dd
+constexpr uint GDAT_COLUMN_WIDTH = COUNT_SIGNIFICANT_DIGITS + 5;
 
 
 namespace MCell {
 
+// Writes d as C's printf writes it in the "C" locale with the given precision:
+// "%.<precision>g" for chars_format::general, "%.<precision>e" for
+// chars_format::scientific. std::to_chars depends on no locale, and count files
+// are not written with C's printf.
+static void write_number(std::ostream& out, const double d, const chars_format format, const int precision) {
+  // the longest is -1.23456789012345e-308, 22 characters
+  array<char, 32> buf;
+  const to_chars_result res = to_chars(buf.data(), buf.data() + buf.size(), d, format, precision);
+  release_assert(res.ec == errc() && "Number does not fit into the buffer");
+  out.write(buf.data(), res.ptr - buf.data());
+}
+
+
 void CountValue::write_as_dat(std::ostream& out) const {
-  out << time << " " << value << "\n";
+  // "%.15g": trailing zeros dropped, exponent form below 1e-4 and from 1e15 on
+  write_number(out, time, chars_format::general, COUNT_SIGNIFICANT_DIGITS);
+  out << ' ';
+  write_number(out, value, chars_format::general, COUNT_SIGNIFICANT_DIGITS);
+  out << '\n';
 }
 
 
 static void write_gdat_value(std::ostream& outs, double d) {
-  // there is no way to set number of digits in an exponent
-  // so we must do it manually
-  // split exponent and base as string - we do not want to do
-  // any numerical computation here
-  stringstream ss;
-  ss << scientific << setprecision(GDAT_COLUMN_WIDTH - 6) << d;
-
-  string s = ss.str();
-  size_t pos = s.find('e');
-  assert(pos != string::npos);
-
-  string base = s.substr(0, pos);
-  int exponent = stoi(s.substr(pos + 1));
-
-  string sign;
-  if (exponent >= 0) {
-    sign = "+";
-  }
-  else {
-    // setfill/setw does not add '0' for negative values
-    sign = "-";
-    exponent = -exponent;
-  }
-
-  outs << base << "e" << sign << setfill('0') << setw(2) << exponent;
+  // "%.14e": 15 significant digits, the exponent with its sign and at least two digits
+  write_number(outs, d, chars_format::scientific, COUNT_SIGNIFICANT_DIGITS - 1);
 }
 
 
