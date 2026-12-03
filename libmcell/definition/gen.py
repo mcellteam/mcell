@@ -511,7 +511,11 @@ def write_attr_with_get_set(f, class_def, attr):
     
     if has_single_superclass(class_def):
         f.write('    if (initialized) {\n')
-        f.write('      throw RuntimeError("Value \'' + name + '\' of object with name " + name + " (class " + class_name + ") "\n')
+        if has_name_attribute(class_def):
+            f.write('      throw RuntimeError("Value \'' + name + '\' of object with name " + name + " (class " + class_name + ") "\n')
+        else:
+            # objects without a name attribute, e.g. Config, would print 'unset' as their name
+            f.write('      throw RuntimeError("Value \'' + name + '\' of " + class_name + " "\n')
         f.write('                         "cannot be set after model was initialized.");\n')
         f.write('    }\n')
     
@@ -606,6 +610,11 @@ def has_single_superclass(class_def):
         return True
     else:
         return False
+
+
+def has_name_attribute(class_def):
+    items = class_def[KEY_ITEMS] if KEY_ITEMS in class_def else []
+    return any(item[KEY_NAME] == ATTR_NAME_NAME for item in items)
 
 
 def has_superclass_other_than_base(class_def):

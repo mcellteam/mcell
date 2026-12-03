@@ -66,7 +66,7 @@ public:
   std::shared_ptr<Complex> complex;
   virtual void set_complex(std::shared_ptr<Complex> new_complex_) {
     if (initialized) {
-      throw RuntimeError("Value 'complex' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'complex' of " + class_name + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -80,7 +80,7 @@ public:
   std::vector<double> location;
   virtual void set_location(const std::vector<double> new_location_) {
     if (initialized) {
-      throw RuntimeError("Value 'location' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'location' of " + class_name + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;

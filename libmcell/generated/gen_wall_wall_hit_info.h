@@ -60,7 +60,7 @@ public:
   std::shared_ptr<Wall> wall1;
   virtual void set_wall1(std::shared_ptr<Wall> new_wall1_) {
     if (initialized) {
-      throw RuntimeError("Value 'wall1' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'wall1' of " + class_name + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -74,7 +74,7 @@ public:
   std::shared_ptr<Wall> wall2;
   virtual void set_wall2(std::shared_ptr<Wall> new_wall2_) {
     if (initialized) {
-      throw RuntimeError("Value 'wall2' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'wall2' of " + class_name + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;

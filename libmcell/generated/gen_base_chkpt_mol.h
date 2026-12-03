@@ -73,7 +73,7 @@ public:
   int id;
   virtual void set_id(const int new_id_) {
     if (initialized) {
-      throw RuntimeError("Value 'id' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'id' of " + class_name + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -87,7 +87,7 @@ public:
   std::shared_ptr<Species> species;
   virtual void set_species(std::shared_ptr<Species> new_species_) {
     if (initialized) {
-      throw RuntimeError("Value 'species' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'species' of " + class_name + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -101,7 +101,7 @@ public:
   double diffusion_time;
   virtual void set_diffusion_time(const double new_diffusion_time_) {
     if (initialized) {
-      throw RuntimeError("Value 'diffusion_time' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'diffusion_time' of " + class_name + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -115,7 +115,7 @@ public:
   double birthday;
   virtual void set_birthday(const double new_birthday_) {
     if (initialized) {
-      throw RuntimeError("Value 'birthday' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'birthday' of " + class_name + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -129,7 +129,7 @@ public:
   int flags;
   virtual void set_flags(const int new_flags_) {
     if (initialized) {
-      throw RuntimeError("Value 'flags' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'flags' of " + class_name + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
@@ -143,7 +143,7 @@ public:
   double unimol_rxn_time;
   virtual void set_unimol_rxn_time(const double new_unimol_rxn_time_) {
     if (initialized) {
-      throw RuntimeError("Value 'unimol_rxn_time' of object with name " + name + " (class " + class_name + ") "
+      throw RuntimeError("Value 'unimol_rxn_time' of " + class_name + " "
                          "cannot be set after model was initialized.");
     }
     cached_data_are_uptodate = false;
