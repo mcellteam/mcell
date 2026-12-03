@@ -74,7 +74,7 @@ public:
   virtual void set_file_name(const std::string& new_file_name_) {
     if (initialized) {
       throw RuntimeError("Value 'file_name' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     file_name = new_file_name_;
@@ -88,7 +88,7 @@ public:
   virtual void set_expression(std::shared_ptr<CountTerm> new_expression_) {
     if (initialized) {
       throw RuntimeError("Value 'expression' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     expression = new_expression_;
@@ -102,7 +102,7 @@ public:
   virtual void set_multiplier(const double new_multiplier_) {
     if (initialized) {
       throw RuntimeError("Value 'multiplier' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     multiplier = new_multiplier_;
@@ -116,7 +116,7 @@ public:
   virtual void set_every_n_timesteps(const double new_every_n_timesteps_) {
     if (initialized) {
       throw RuntimeError("Value 'every_n_timesteps' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     every_n_timesteps = new_every_n_timesteps_;
@@ -130,7 +130,7 @@ public:
   virtual void set_output_format(const CountOutputFormat new_output_format_) {
     if (initialized) {
       throw RuntimeError("Value 'output_format' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     output_format = new_output_format_;

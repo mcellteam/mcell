@@ -67,7 +67,7 @@ public:
   virtual void set_id(const int new_id_) {
     if (initialized) {
       throw RuntimeError("Value 'id' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     id = new_id_;
@@ -81,7 +81,7 @@ public:
   virtual void set_type(const MoleculeType new_type_) {
     if (initialized) {
       throw RuntimeError("Value 'type' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     type = new_type_;
@@ -95,7 +95,7 @@ public:
   virtual void set_species_id(const int new_species_id_) {
     if (initialized) {
       throw RuntimeError("Value 'species_id' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     species_id = new_species_id_;
@@ -109,7 +109,7 @@ public:
   virtual void set_pos3d(const std::vector<double> new_pos3d_) {
     if (initialized) {
       throw RuntimeError("Value 'pos3d' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     pos3d = new_pos3d_;
@@ -123,7 +123,7 @@ public:
   virtual void set_orientation(const Orientation new_orientation_) {
     if (initialized) {
       throw RuntimeError("Value 'orientation' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     orientation = new_orientation_;
@@ -137,7 +137,7 @@ public:
   virtual void set_pos2d(const std::vector<double> new_pos2d_) {
     if (initialized) {
       throw RuntimeError("Value 'pos2d' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     pos2d = new_pos2d_;
@@ -151,7 +151,7 @@ public:
   virtual void set_geometry_object(std::shared_ptr<GeometryObject> new_geometry_object_) {
     if (initialized) {
       throw RuntimeError("Value 'geometry_object' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     geometry_object = new_geometry_object_;
@@ -165,7 +165,7 @@ public:
   virtual void set_wall_index(const int new_wall_index_) {
     if (initialized) {
       throw RuntimeError("Value 'wall_index' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     wall_index = new_wall_index_;

@@ -44,7 +44,7 @@ public:
     // refused like the other values: the simulation keeps the name that
     // Model.initialize() read, while the next checkpoint would save the new one
     if (initialized) {
-      throw RuntimeError("Value 'name' of " + get_object_description() + " cannot be set after model was initialized.");
+      throw RuntimeError("Value 'name' of " + get_object_description() + " cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     name = name_;

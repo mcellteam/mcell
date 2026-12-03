@@ -88,7 +88,7 @@ public:
   virtual void set_wall_indices(const std::vector<int> new_wall_indices_) {
     if (initialized) {
       throw RuntimeError("Value 'wall_indices' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     wall_indices = new_wall_indices_;
@@ -102,7 +102,7 @@ public:
   virtual void set_surface_class(std::shared_ptr<SurfaceClass> new_surface_class_) {
     if (initialized) {
       throw RuntimeError("Value 'surface_class' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     surface_class = new_surface_class_;
@@ -116,7 +116,7 @@ public:
   virtual void set_initial_surface_releases(const std::vector<std::shared_ptr<InitialSurfaceRelease>> new_initial_surface_releases_) {
     if (initialized) {
       throw RuntimeError("Value 'initial_surface_releases' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     initial_surface_releases = new_initial_surface_releases_;
@@ -130,7 +130,7 @@ public:
   virtual void set_initial_color(std::shared_ptr<Color> new_initial_color_) {
     if (initialized) {
       throw RuntimeError("Value 'initial_color' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     initial_color = new_initial_color_;

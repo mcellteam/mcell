@@ -193,7 +193,7 @@ GeometryObject:
   - name: translate
     doc: | 
        Move object by a specified vector. 
-       Cannot be called after model was initialized.
+       Cannot be called after model is initialized.
     examples: tests/pymcell4_positive/1400_object_translate/model.py
     params:
     - name: move

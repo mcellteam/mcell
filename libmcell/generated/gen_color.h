@@ -71,7 +71,7 @@ public:
   virtual void set_red(const double new_red_) {
     if (initialized) {
       throw RuntimeError("Value 'red' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     red = new_red_;
@@ -85,7 +85,7 @@ public:
   virtual void set_green(const double new_green_) {
     if (initialized) {
       throw RuntimeError("Value 'green' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     green = new_green_;
@@ -99,7 +99,7 @@ public:
   virtual void set_blue(const double new_blue_) {
     if (initialized) {
       throw RuntimeError("Value 'blue' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     blue = new_blue_;
@@ -113,7 +113,7 @@ public:
   virtual void set_alpha(const double new_alpha_) {
     if (initialized) {
       throw RuntimeError("Value 'alpha' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     alpha = new_alpha_;
@@ -127,7 +127,7 @@ public:
   virtual void set_rgba(const uint new_rgba_) {
     if (initialized) {
       throw RuntimeError("Value 'rgba' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     rgba = new_rgba_;

@@ -79,7 +79,7 @@ public:
   virtual void set_components(const std::vector<std::shared_ptr<ComponentType>> new_components_) {
     if (initialized) {
       throw RuntimeError("Value 'components' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     components = new_components_;
@@ -93,7 +93,7 @@ public:
   virtual void set_diffusion_constant_2d(const double new_diffusion_constant_2d_) {
     if (initialized) {
       throw RuntimeError("Value 'diffusion_constant_2d' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     diffusion_constant_2d = new_diffusion_constant_2d_;
@@ -107,7 +107,7 @@ public:
   virtual void set_diffusion_constant_3d(const double new_diffusion_constant_3d_) {
     if (initialized) {
       throw RuntimeError("Value 'diffusion_constant_3d' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     diffusion_constant_3d = new_diffusion_constant_3d_;
@@ -121,7 +121,7 @@ public:
   virtual void set_custom_time_step(const double new_custom_time_step_) {
     if (initialized) {
       throw RuntimeError("Value 'custom_time_step' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     custom_time_step = new_custom_time_step_;
@@ -135,7 +135,7 @@ public:
   virtual void set_custom_space_step(const double new_custom_space_step_) {
     if (initialized) {
       throw RuntimeError("Value 'custom_space_step' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     custom_space_step = new_custom_space_step_;
@@ -149,7 +149,7 @@ public:
   virtual void set_target_only(const bool new_target_only_) {
     if (initialized) {
       throw RuntimeError("Value 'target_only' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     target_only = new_target_only_;

@@ -77,7 +77,7 @@ public:
   virtual void set_randcnt(const uint64_t new_randcnt_) {
     if (initialized) {
       throw RuntimeError("Value 'randcnt' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     randcnt = new_randcnt_;
@@ -91,7 +91,7 @@ public:
   virtual void set_aa(const uint64_t new_aa_) {
     if (initialized) {
       throw RuntimeError("Value 'aa' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     aa = new_aa_;
@@ -105,7 +105,7 @@ public:
   virtual void set_bb(const uint64_t new_bb_) {
     if (initialized) {
       throw RuntimeError("Value 'bb' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     bb = new_bb_;
@@ -119,7 +119,7 @@ public:
   virtual void set_cc(const uint64_t new_cc_) {
     if (initialized) {
       throw RuntimeError("Value 'cc' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     cc = new_cc_;
@@ -133,7 +133,7 @@ public:
   virtual void set_randslr(const std::vector<uint64_t> new_randslr_) {
     if (initialized) {
       throw RuntimeError("Value 'randslr' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     randslr = new_randslr_;
@@ -147,7 +147,7 @@ public:
   virtual void set_mm(const std::vector<uint64_t> new_mm_) {
     if (initialized) {
       throw RuntimeError("Value 'mm' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     mm = new_mm_;
@@ -161,7 +161,7 @@ public:
   virtual void set_rngblocks(const uint64_t new_rngblocks_) {
     if (initialized) {
       throw RuntimeError("Value 'rngblocks' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     rngblocks = new_rngblocks_;

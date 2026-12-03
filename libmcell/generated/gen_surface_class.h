@@ -79,7 +79,7 @@ public:
   virtual void set_properties(const std::vector<std::shared_ptr<SurfaceProperty>> new_properties_) {
     if (initialized) {
       throw RuntimeError("Value 'properties' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     properties = new_properties_;

@@ -68,7 +68,7 @@ public:
   virtual void set_complex(std::shared_ptr<Complex> new_complex_) {
     if (initialized) {
       throw RuntimeError("Value 'complex' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     complex = new_complex_;
@@ -82,7 +82,7 @@ public:
   virtual void set_number_to_release(const int new_number_to_release_) {
     if (initialized) {
       throw RuntimeError("Value 'number_to_release' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     number_to_release = new_number_to_release_;
@@ -96,7 +96,7 @@ public:
   virtual void set_density(const double new_density_) {
     if (initialized) {
       throw RuntimeError("Value 'density' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     density = new_density_;

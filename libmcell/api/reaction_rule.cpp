@@ -176,8 +176,9 @@ void ReactionRule::set_rev_rate(const double new_rev_rate_) {
 
 void ReactionRule::set_variable_rate(const std::vector<std::vector<double>> new_variable_rate_) {
   if (initialized) {
-    throw RuntimeError("Value 'variable_rate' of object with name " + name + " (class " + class_name + ") "
-                       "cannot be set after model was initialized.");
+    // named as the generated setters name it: the class alone when the rule has no name
+    throw RuntimeError("Value 'variable_rate' of " + get_object_description() + " "
+                       "cannot be set after model is initialized.");
   }
   if (is_reversible()) {
     throw RuntimeError(S("Cannot set ") + NAME_VARIABLE_RATE + " for a reversible reaction.");

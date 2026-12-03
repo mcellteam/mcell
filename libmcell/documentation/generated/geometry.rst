@@ -181,7 +181,7 @@ translate (move: List[float])
 
 
   | Move object by a specified vector. 
-  | Cannot be called after model was initialized.
+  | Cannot be called after model is initialized.
 
 * | move: List[float]
   | 3D vector [x, y, z] that will be added to each vertex of this object.

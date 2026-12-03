@@ -95,7 +95,7 @@ public:
   virtual void set_pos(const Vec2& new_pos_) {
     if (initialized) {
       throw RuntimeError("Value 'pos' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     pos = new_pos_;
@@ -109,7 +109,7 @@ public:
   virtual void set_orientation(const Orientation new_orientation_) {
     if (initialized) {
       throw RuntimeError("Value 'orientation' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     orientation = new_orientation_;
@@ -123,7 +123,7 @@ public:
   virtual void set_geometry_object(std::shared_ptr<GeometryObject> new_geometry_object_) {
     if (initialized) {
       throw RuntimeError("Value 'geometry_object' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     geometry_object = new_geometry_object_;
@@ -137,7 +137,7 @@ public:
   virtual void set_wall_index(const int new_wall_index_) {
     if (initialized) {
       throw RuntimeError("Value 'wall_index' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     wall_index = new_wall_index_;
@@ -151,7 +151,7 @@ public:
   virtual void set_grid_tile_index(const int new_grid_tile_index_) {
     if (initialized) {
       throw RuntimeError("Value 'grid_tile_index' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     grid_tile_index = new_grid_tile_index_;

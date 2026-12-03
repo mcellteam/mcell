@@ -68,7 +68,7 @@ public:
   virtual void set_type(const SurfacePropertyType new_type_) {
     if (initialized) {
       throw RuntimeError("Value 'type' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     type = new_type_;
@@ -82,7 +82,7 @@ public:
   virtual void set_affected_complex_pattern(std::shared_ptr<Complex> new_affected_complex_pattern_) {
     if (initialized) {
       throw RuntimeError("Value 'affected_complex_pattern' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     affected_complex_pattern = new_affected_complex_pattern_;
@@ -96,7 +96,7 @@ public:
   virtual void set_concentration(const double new_concentration_) {
     if (initialized) {
       throw RuntimeError("Value 'concentration' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     concentration = new_concentration_;

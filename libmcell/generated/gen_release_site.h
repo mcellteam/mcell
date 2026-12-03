@@ -95,7 +95,7 @@ public:
   virtual void set_complex(std::shared_ptr<Complex> new_complex_) {
     if (initialized) {
       throw RuntimeError("Value 'complex' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     complex = new_complex_;
@@ -109,7 +109,7 @@ public:
   virtual void set_molecule_list(const std::vector<std::shared_ptr<MoleculeReleaseInfo>> new_molecule_list_) {
     if (initialized) {
       throw RuntimeError("Value 'molecule_list' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     molecule_list = new_molecule_list_;
@@ -123,7 +123,7 @@ public:
   virtual void set_release_time(const double new_release_time_) {
     if (initialized) {
       throw RuntimeError("Value 'release_time' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     release_time = new_release_time_;
@@ -137,7 +137,7 @@ public:
   virtual void set_release_pattern(std::shared_ptr<ReleasePattern> new_release_pattern_) {
     if (initialized) {
       throw RuntimeError("Value 'release_pattern' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     release_pattern = new_release_pattern_;
@@ -151,7 +151,7 @@ public:
   virtual void set_shape(const Shape new_shape_) {
     if (initialized) {
       throw RuntimeError("Value 'shape' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     shape = new_shape_;
@@ -165,7 +165,7 @@ public:
   virtual void set_region(std::shared_ptr<Region> new_region_) {
     if (initialized) {
       throw RuntimeError("Value 'region' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     region = new_region_;
@@ -179,7 +179,7 @@ public:
   virtual void set_location(const std::vector<double> new_location_) {
     if (initialized) {
       throw RuntimeError("Value 'location' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     location = new_location_;
@@ -193,7 +193,7 @@ public:
   virtual void set_site_diameter(const double new_site_diameter_) {
     if (initialized) {
       throw RuntimeError("Value 'site_diameter' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     site_diameter = new_site_diameter_;
@@ -207,7 +207,7 @@ public:
   virtual void set_site_radius(const double new_site_radius_) {
     if (initialized) {
       throw RuntimeError("Value 'site_radius' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     site_radius = new_site_radius_;
@@ -221,7 +221,7 @@ public:
   virtual void set_number_to_release(const double new_number_to_release_) {
     if (initialized) {
       throw RuntimeError("Value 'number_to_release' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     number_to_release = new_number_to_release_;
@@ -235,7 +235,7 @@ public:
   virtual void set_density(const double new_density_) {
     if (initialized) {
       throw RuntimeError("Value 'density' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     density = new_density_;
@@ -249,7 +249,7 @@ public:
   virtual void set_concentration(const double new_concentration_) {
     if (initialized) {
       throw RuntimeError("Value 'concentration' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     concentration = new_concentration_;
@@ -263,7 +263,7 @@ public:
   virtual void set_release_probability(const double new_release_probability_) {
     if (initialized) {
       throw RuntimeError("Value 'release_probability' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     release_probability = new_release_probability_;

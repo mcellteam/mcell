@@ -71,7 +71,7 @@ public:
   virtual void set_output_files_prefix(const std::string& new_output_files_prefix_) {
     if (initialized) {
       throw RuntimeError("Value 'output_files_prefix' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     output_files_prefix = new_output_files_prefix_;
@@ -85,7 +85,7 @@ public:
   virtual void set_species_list(const std::vector<std::shared_ptr<Species>> new_species_list_) {
     if (initialized) {
       throw RuntimeError("Value 'species_list' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     species_list = new_species_list_;
@@ -99,7 +99,7 @@ public:
   virtual void set_mode(const VizMode new_mode_) {
     if (initialized) {
       throw RuntimeError("Value 'mode' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     mode = new_mode_;
@@ -113,7 +113,7 @@ public:
   virtual void set_every_n_timesteps(const double new_every_n_timesteps_) {
     if (initialized) {
       throw RuntimeError("Value 'every_n_timesteps' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     every_n_timesteps = new_every_n_timesteps_;

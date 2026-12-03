@@ -68,7 +68,7 @@ public:
   virtual void set_component_type(std::shared_ptr<ComponentType> new_component_type_) {
     if (initialized) {
       throw RuntimeError("Value 'component_type' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     component_type = new_component_type_;
@@ -82,7 +82,7 @@ public:
   virtual void set_state(const std::string& new_state_) {
     if (initialized) {
       throw RuntimeError("Value 'state' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     state = new_state_;
@@ -96,7 +96,7 @@ public:
   virtual void set_bond(const int new_bond_) {
     if (initialized) {
       throw RuntimeError("Value 'bond' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     bond = new_bond_;

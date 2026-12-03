@@ -67,7 +67,7 @@ public:
   virtual void set_node_type(const RegionNodeType new_node_type_) {
     if (initialized) {
       throw RuntimeError("Value 'node_type' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     node_type = new_node_type_;
@@ -81,7 +81,7 @@ public:
   virtual void set_left_node(std::shared_ptr<Region> new_left_node_) {
     if (initialized) {
       throw RuntimeError("Value 'left_node' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     left_node = new_left_node_;
@@ -95,7 +95,7 @@ public:
   virtual void set_right_node(std::shared_ptr<Region> new_right_node_) {
     if (initialized) {
       throw RuntimeError("Value 'right_node' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     right_node = new_right_node_;

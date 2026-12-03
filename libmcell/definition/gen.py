@@ -513,7 +513,7 @@ def write_attr_with_get_set(f, class_def, attr):
         f.write('    if (initialized) {\n')
         # get_object_description names the object when it has a name, its class otherwise
         f.write('      throw RuntimeError("Value \'' + name + '\' of " + get_object_description() + " "\n')
-        f.write('                         "cannot be set after model was initialized.");\n')
+        f.write('                         "cannot be set after model is initialized.");\n')
         f.write('    }\n')
     
     if has_single_superclass(class_def):

@@ -72,7 +72,7 @@ public:
   virtual void set_elementary_molecules(const std::vector<std::shared_ptr<ElementaryMolecule>> new_elementary_molecules_) {
     if (initialized) {
       throw RuntimeError("Value 'elementary_molecules' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     elementary_molecules = new_elementary_molecules_;
@@ -86,7 +86,7 @@ public:
   virtual void set_orientation(const Orientation new_orientation_) {
     if (initialized) {
       throw RuntimeError("Value 'orientation' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     orientation = new_orientation_;
@@ -100,7 +100,7 @@ public:
   virtual void set_compartment_name(const std::string& new_compartment_name_) {
     if (initialized) {
       throw RuntimeError("Value 'compartment_name' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     compartment_name = new_compartment_name_;

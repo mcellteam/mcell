@@ -81,7 +81,7 @@ public:
   virtual void set_reactants(const std::vector<std::shared_ptr<Complex>> new_reactants_) {
     if (initialized) {
       throw RuntimeError("Value 'reactants' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     reactants = new_reactants_;
@@ -95,7 +95,7 @@ public:
   virtual void set_products(const std::vector<std::shared_ptr<Complex>> new_products_) {
     if (initialized) {
       throw RuntimeError("Value 'products' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     products = new_products_;
@@ -109,7 +109,7 @@ public:
   virtual void set_fwd_rate(const double new_fwd_rate_) {
     if (initialized) {
       throw RuntimeError("Value 'fwd_rate' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     fwd_rate = new_fwd_rate_;
@@ -123,7 +123,7 @@ public:
   virtual void set_rev_name(const std::string& new_rev_name_) {
     if (initialized) {
       throw RuntimeError("Value 'rev_name' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     rev_name = new_rev_name_;
@@ -137,7 +137,7 @@ public:
   virtual void set_rev_rate(const double new_rev_rate_) {
     if (initialized) {
       throw RuntimeError("Value 'rev_rate' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     rev_rate = new_rev_rate_;
@@ -151,7 +151,7 @@ public:
   virtual void set_variable_rate(const std::vector<std::vector<double>> new_variable_rate_) {
     if (initialized) {
       throw RuntimeError("Value 'variable_rate' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     variable_rate = new_variable_rate_;
@@ -165,7 +165,7 @@ public:
   virtual void set_is_intermembrane_surface_reaction(const bool new_is_intermembrane_surface_reaction_) {
     if (initialized) {
       throw RuntimeError("Value 'is_intermembrane_surface_reaction' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     is_intermembrane_surface_reaction = new_is_intermembrane_surface_reaction_;

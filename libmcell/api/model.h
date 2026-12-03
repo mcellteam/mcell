@@ -140,7 +140,7 @@ public:
 
   void error_if_initialized(const char* what) {
     if (initialized) {
-      throw RuntimeError(S("It is not possible to add ") + what + " once a model was initialized.");
+      throw RuntimeError(S("It is not possible to add ") + what + " after a model is initialized.");
     }
   }
 
@@ -156,7 +156,7 @@ public:
   void set_config(const Config& new_config_) override {
     if (initialized) {
       throw RuntimeError(S("Value ") + NAME_CONFIG + " of " + NAME_CLASS_MODEL +
-          " cannot be set after model was initialized.");
+          " cannot be set after model is initialized.");
     }
     GenModel::set_config(new_config_);
   }

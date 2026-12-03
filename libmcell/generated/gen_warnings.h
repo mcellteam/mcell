@@ -65,7 +65,7 @@ public:
   virtual void set_high_reaction_probability(const WarningLevel new_high_reaction_probability_) {
     if (initialized) {
       throw RuntimeError("Value 'high_reaction_probability' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     high_reaction_probability = new_high_reaction_probability_;
@@ -79,7 +79,7 @@ public:
   virtual void set_molecule_placement_failure(const WarningLevel new_molecule_placement_failure_) {
     if (initialized) {
       throw RuntimeError("Value 'molecule_placement_failure' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     molecule_placement_failure = new_molecule_placement_failure_;

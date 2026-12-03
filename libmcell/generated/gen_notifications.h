@@ -73,7 +73,7 @@ public:
   virtual void set_bng_verbosity_level(const int new_bng_verbosity_level_) {
     if (initialized) {
       throw RuntimeError("Value 'bng_verbosity_level' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     bng_verbosity_level = new_bng_verbosity_level_;
@@ -87,7 +87,7 @@ public:
   virtual void set_rxn_and_species_report(const bool new_rxn_and_species_report_) {
     if (initialized) {
       throw RuntimeError("Value 'rxn_and_species_report' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     rxn_and_species_report = new_rxn_and_species_report_;
@@ -101,7 +101,7 @@ public:
   virtual void set_simulation_stats_every_n_iterations(const int new_simulation_stats_every_n_iterations_) {
     if (initialized) {
       throw RuntimeError("Value 'simulation_stats_every_n_iterations' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     simulation_stats_every_n_iterations = new_simulation_stats_every_n_iterations_;
@@ -115,7 +115,7 @@ public:
   virtual void set_rxn_probability_changed(const bool new_rxn_probability_changed_) {
     if (initialized) {
       throw RuntimeError("Value 'rxn_probability_changed' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     rxn_probability_changed = new_rxn_probability_changed_;
@@ -129,7 +129,7 @@ public:
   virtual void set_iteration_report(const bool new_iteration_report_) {
     if (initialized) {
       throw RuntimeError("Value 'iteration_report' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     iteration_report = new_iteration_report_;
@@ -143,7 +143,7 @@ public:
   virtual void set_wall_overlap_report(const bool new_wall_overlap_report_) {
     if (initialized) {
       throw RuntimeError("Value 'wall_overlap_report' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     wall_overlap_report = new_wall_overlap_report_;

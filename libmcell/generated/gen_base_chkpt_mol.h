@@ -74,7 +74,7 @@ public:
   virtual void set_id(const int new_id_) {
     if (initialized) {
       throw RuntimeError("Value 'id' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     id = new_id_;
@@ -88,7 +88,7 @@ public:
   virtual void set_species(std::shared_ptr<Species> new_species_) {
     if (initialized) {
       throw RuntimeError("Value 'species' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     species = new_species_;
@@ -102,7 +102,7 @@ public:
   virtual void set_diffusion_time(const double new_diffusion_time_) {
     if (initialized) {
       throw RuntimeError("Value 'diffusion_time' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     diffusion_time = new_diffusion_time_;
@@ -116,7 +116,7 @@ public:
   virtual void set_birthday(const double new_birthday_) {
     if (initialized) {
       throw RuntimeError("Value 'birthday' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     birthday = new_birthday_;
@@ -130,7 +130,7 @@ public:
   virtual void set_flags(const int new_flags_) {
     if (initialized) {
       throw RuntimeError("Value 'flags' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     flags = new_flags_;
@@ -144,7 +144,7 @@ public:
   virtual void set_unimol_rxn_time(const double new_unimol_rxn_time_) {
     if (initialized) {
       throw RuntimeError("Value 'unimol_rxn_time' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     unimol_rxn_time = new_unimol_rxn_time_;

@@ -70,7 +70,7 @@ public:
   virtual void set_elementary_molecule_type(std::shared_ptr<ElementaryMoleculeType> new_elementary_molecule_type_) {
     if (initialized) {
       throw RuntimeError("Value 'elementary_molecule_type' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     elementary_molecule_type = new_elementary_molecule_type_;
@@ -84,7 +84,7 @@ public:
   virtual void set_components(const std::vector<std::shared_ptr<Component>> new_components_) {
     if (initialized) {
       throw RuntimeError("Value 'components' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     components = new_components_;
@@ -98,7 +98,7 @@ public:
   virtual void set_compartment_name(const std::string& new_compartment_name_) {
     if (initialized) {
       throw RuntimeError("Value 'compartment_name' of " + get_object_description() + " "
-                         "cannot be set after model was initialized.");
+                         "cannot be set after model is initialized.");
     }
     cached_data_are_uptodate = false;
     compartment_name = new_compartment_name_;

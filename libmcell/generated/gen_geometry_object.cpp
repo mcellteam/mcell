@@ -278,7 +278,7 @@ void define_pybinding_GeometryObject(py::module_& m) {
       .def("__deepcopy__", &GeometryObject::deepcopy_geometry_object, py::arg("memo"))
       .def("__str__", &GeometryObject::to_str, py::arg("all_details") = false, py::arg("ind") = std::string(""))
       .def("__eq__", &GeometryObject::__eq__, py::arg("other"))
-      .def("translate", &GeometryObject::translate, py::arg("move"), "Move object by a specified vector. \nCannot be called after model was initialized.\n\n- move: 3D vector [x, y, z] that will be added to each vertex of this object.\n\n")
+      .def("translate", &GeometryObject::translate, py::arg("move"), "Move object by a specified vector. \nCannot be called after model is initialized.\n\n- move: 3D vector [x, y, z] that will be added to each vertex of this object.\n\n")
       .def("dump", &GeometryObject::dump)
       .def_prop_rw("name", &GeometryObject::get_name, &GeometryObject::set_name, "Name of the object. Also represents BNGL compartment name if 'is_bngl_compartment' is True.\n")
       .def_prop_rw("vertex_list", &GeometryObject::get_vertex_list, &GeometryObject::set_vertex_list, py::rv_policy::reference_internal, "List of [x,y,z] triplets specifying positions of individual vertices of each triangle.\n \n")
