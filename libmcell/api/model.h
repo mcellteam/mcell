@@ -200,6 +200,11 @@ private:
   std::shared_ptr<CheckpointStateReader> checkpoint_state;
   bool checkpoint_loaded = false;
 
+  // true while run_iterations runs; set and cleared while the GIL is held, so that
+  // save_checkpoint, which holds it too, also when called from another thread,
+  // never sees false while an iteration runs
+  bool iterations_running = false;
+
   Callbacks callbacks;
 
   std::vector<VertexMoveInfo> vertex_moves;

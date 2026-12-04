@@ -13,9 +13,11 @@
 #ifndef SRC4_SCHEDULER_H_
 #define SRC4_SCHEDULER_H_
 
+#include <atomic>
 #include <deque>
 #include <list>
 #include <mutex>
+#include <vector>
 
 #include "base_event.h"
 
@@ -74,6 +76,12 @@ public:
 
   double get_time_up_to_next_barrier(const double current_time, const double max_time_step);
 
+  // moves the events with this type index and time that are at the front of the first
+  // bucket into events, in their order; used for the events that run together with the
+  // event that was just popped from that bucket
+  void pop_events_at_front(
+      const event_type_index_t event_type_index, const double time, std::vector<BaseEvent*>& events);
+
   void print_periodic_stats() const {
     std::cout << "Calendar: queue.size() = " << queue.size() << "\n";
   }
@@ -117,7 +125,9 @@ class Scheduler {
 public:
   Scheduler() :
     event_being_executed(nullptr),
-    async_event_queue_lock(mtx, std::defer_lock),
+    last_started_iteration_time(TIME_SIMULATION_START - BUCKET_TIME_INTERVAL),
+    event_group_type_index(EVENT_TYPE_INDEX_INVALID),
+    event_group_time(TIME_INVALID),
     have_async_events_to_schedule(false) {
   }
 
@@ -129,8 +139,9 @@ public:
   //   inserts the event into a separate queue of events,
   // - every method whose outcome might be changed by the events in the async queue
   //   must call schedule_events_from_async_queue to schedule these events correctly
-  // - events that have event_time == TIME_INVALID will get time for the next iteration
-  //   so that they are executed in the right order
+  // - an event whose time is in an iteration that has already started when it is taken
+  //   from the queue, or in an earlier one, gets the start of the first iteration that
+  //   hasn't started
   void schedule_event_asynchronously(BaseEvent* event);
 
   // returns the time of next event
@@ -142,6 +153,20 @@ public:
   // skip events for checkpointing,
   // may take long time if periodic events are scheduled
   void skip_events_up_to_time(const double start_time);
+
+  // a group of events with one type index and one time, run by the first of them, which
+  // takes the others out of the calendar so that they don't run on their own (the
+  // checkpoint saves of an iteration); while the group runs, an event with this type
+  // index and time that is taken from the async queue joins the group instead of the
+  // calendar; only the simulation thread calls these
+  void begin_event_group(const event_type_index_t event_type_index, const double time);
+  // moves into members the group's events that are still in the calendar and those that
+  // joined it from the async queue, in their order; empty when there are no more
+  void take_event_group_members(std::vector<BaseEvent*>& members);
+  // ends the group, which must have no members left; with iteration_started, the group's
+  // iteration counts as started (an event for it taken from the async queue later is moved
+  // to the next iteration)
+  void end_event_group(const bool iteration_started);
 
   void dump() const;
 
@@ -185,11 +210,24 @@ private:
   // is nullptr when no event is running
   BaseEvent* event_being_executed;
 
-  // lock for asynchronous scheduling of events
-  std::mutex mtx;
-  std::unique_lock<std::mutex> async_event_queue_lock;
+  // start time of the latest iteration in which an event other than a checkpoint save
+  // was executed, or, before the first one, of the iteration before the simulation's
+  // first; a checkpoint save changes nothing in the simulation, so it doesn't start
+  // its iteration
+  double last_started_iteration_time;
+
+  // the group of events that runs, see begin_event_group; time is TIME_INVALID when none runs
+  event_type_index_t event_group_type_index;
+  double event_group_time;
+  std::vector<BaseEvent*> event_group_joined;
+
+  // asynchronous scheduling of events: every thread that schedules an event and the
+  // simulation thread that takes the events lock the mutex itself, each with its own guard
+  std::mutex async_event_queue_mutex;
   std::vector<BaseEvent*> async_event_queue;
-  volatile bool have_async_events_to_schedule; // unguarded flag for fast check whether async_event_queue is empty
+  // for a fast check without the mutex whether async_event_queue may have events;
+  // set and cleared only with the mutex locked
+  std::atomic<bool> have_async_events_to_schedule;
 };
 
 } // namespace mcell

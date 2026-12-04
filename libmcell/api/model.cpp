@@ -218,6 +218,14 @@ void Model::warn_about_rate_set_before_resume(
 
 
 uint64_t Model::run_iterations(const double iterations) {
+  // see iterations_running; destroyed after 'release', so the flag is cleared
+  // when the GIL is held again, also when an exception leaves this method
+  struct IterationsRunningFlag {
+    explicit IterationsRunningFlag(bool& flag_) : flag(flag_) { flag = true; }
+    ~IterationsRunningFlag() { flag = false; }
+    bool& flag;
+  } iterations_running_flag(iterations_running);
+
   // release GIL before calling into long-running C++ code, 
   // necessary for other Python threads to be allowed to run (e.g. a timer)
   py::gil_scoped_release release;
@@ -676,9 +684,36 @@ void Model::export_to_bngl(const std::string& file_name,
 }
 
 
+// for the checkpoint event, saved into custom_dir when set
+static CheckpointSaveEventContext create_checkpoint_save_event_context(
+    Model* model, World* world, const std::string& custom_dir) {
+
+  CheckpointSaveEventContext ctx;
+  ctx.model = model;
+
+  if (is_set(custom_dir)) {
+    ctx.dir_prefix = custom_dir;
+    ctx.append_it_to_dir = false;
+  }
+  else {
+    ctx.dir_prefix = world->config.get_default_checkpoint_dir_prefix();
+    ctx.append_it_to_dir = true;
+  }
+  return ctx;
+}
+
+
 void Model::save_checkpoint(const std::string& custom_dir) {
   if (!initialized) {
     throw RuntimeError(S("Model must be initialized for ") + NAME_SAVE_CHECKPOINT + ".");
+  }
+
+  if (iterations_running) {
+    // during an iteration, from a callback or from another thread: the simulation is in
+    // the middle of an iteration, so the checkpoint is saved at the start of the next one
+    world->schedule_checkpoint_event_at_next_iteration_start(
+        create_checkpoint_save_event_context(this, world, custom_dir));
+    return;
   }
 
   // prepare output directory name
@@ -720,17 +755,8 @@ void Model::schedule_checkpoint(
   }
 
   // prepare context for callback
-  CheckpointSaveEventContext ctx;
-  ctx.model = this;
-
-  if (is_set(custom_dir)) {
-    ctx.dir_prefix = custom_dir;
-    ctx.append_it_to_dir = false;
-  }
-  else {
-    ctx.dir_prefix = world->config.get_default_checkpoint_dir_prefix();
-    ctx.append_it_to_dir = true;
-  }
+  CheckpointSaveEventContext ctx = create_checkpoint_save_event_context(this, world, custom_dir);
+  ctx.requested_iteration = iteration;
 
   world->schedule_checkpoint_event(iteration, continue_simulation, ctx);
 }

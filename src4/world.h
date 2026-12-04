@@ -82,8 +82,16 @@ public:
     signaled_checkpoint_model = model;
   }
 
+  // iteration 0 asks for the start of the iteration after the current one, read when the
+  // request is made; an iteration that has already started when the simulation takes up
+  // the request is moved to the start of the first one that hasn't
   void schedule_checkpoint_event(
       const uint64_t iteration, const bool continue_simulation, const API::CheckpointSaveEventContext& ctx);
+
+  // for Model.save_checkpoint during an iteration: the checkpoint is saved at the start
+  // of the first iteration that hasn't started when the simulation takes up the request,
+  // and the simulation continues
+  void schedule_checkpoint_event_at_next_iteration_start(const API::CheckpointSaveEventContext& ctx);
 
   // -------------- diverse getters -----------------------------
   const SimulationConfig& get_config() {

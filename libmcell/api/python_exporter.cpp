@@ -279,7 +279,8 @@ void PythonExporter::export_checkpoint_iterations(std::ostream& out) {
     bool arg3_nondefault = !ce->function_arg.append_it_to_dir; // with custom dir, this is false
 
     out << MODEL << "." << NAME_SCHEDULE_CHECKPOINT << "(\n";
-    gen_param(out, NAME_ITERATION, ce->event_time, arg2_nondefault);
+    // a comma follows when continue_simulation or custom_dir is written
+    gen_param(out, NAME_ITERATION, ce->event_time, arg2_nondefault || arg3_nondefault);
 
     if (arg2_nondefault) {
       gen_param(out, NAME_CONTINUE_SIMULATION, !ce->return_from_run_n_iterations, arg3_nondefault);

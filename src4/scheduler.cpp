@@ -126,6 +126,22 @@ void Calendar::clear_empty_buckets() {
 }
 
 
+void Calendar::pop_events_at_front(
+    const event_type_index_t event_type_index, const double time, std::vector<BaseEvent*>& events) {
+
+  if (queue.empty()) {
+    return;
+  }
+  std::list<BaseEvent*>& front_events = queue.front().events;
+  while (!front_events.empty() &&
+      front_events.front()->type_index == event_type_index &&
+      cmp_eq(front_events.front()->event_time, time, SCHEDULER_COMPARISON_EPS)) {
+    events.push_back(front_events.front());
+    front_events.pop_front();
+  }
+}
+
+
 BaseEvent* Calendar::pop_next() {
   clear_empty_buckets();
   BaseEvent* next_event = queue.front().events.front();
@@ -251,10 +267,9 @@ void Scheduler::schedule_event(BaseEvent* event) {
 void Scheduler::schedule_event_asynchronously(BaseEvent* event) {
   // may be called multiple times at the same moment e.g. when
   // adding a checkpointing event based on some timer in Python
-  async_event_queue_lock.lock();
-  have_async_events_to_schedule = true;
+  std::lock_guard<std::mutex> guard(async_event_queue_mutex);
   async_event_queue.push_back(event);
-  async_event_queue_lock.unlock();
+  have_async_events_to_schedule = true;
 }
 
 
@@ -263,21 +278,60 @@ void Scheduler::schedule_events_from_async_queue() {
     return;
   }
 
-  async_event_queue_lock.lock();
+  std::lock_guard<std::mutex> guard(async_event_queue_mutex);
   for (BaseEvent* e: async_event_queue) {
-
-    if (e->event_time == TIME_INVALID) {
-      // real asynchronous event,
-      // schedule correctly for an upcoming iteration while making sure
-      // that all the events from the current iteration are finished so that
-      // the event_type_index is correctly followed
-      e->event_time = floor_f(get_next_event_time(true) + 1);
+    // the start of an iteration that has already started is past: e.g. a checkpoint
+    // asked for the running iteration from a callback, or asked for from another thread
+    // and taken from the queue only after its iteration started, or even finished;
+    // such an event gets the start of the first iteration that hasn't started
+    // (scheduling it into the past would fail)
+    const double first_open_iteration_time = last_started_iteration_time + BUCKET_TIME_INTERVAL;
+    if (cmp_lt(e->event_time, first_open_iteration_time, SCHEDULER_COMPARISON_EPS)) {
+      e->event_time = first_open_iteration_time;
     }
-    schedule_event(e);
+    if (event_group_time != TIME_INVALID &&
+        e->type_index == event_group_type_index &&
+        cmp_eq(e->event_time, event_group_time, SCHEDULER_COMPARISON_EPS)) {
+      // the group that is running serves it
+      event_group_joined.push_back(e);
+    }
+    else {
+      schedule_event(e);
+    }
   }
   async_event_queue.clear();
   have_async_events_to_schedule = false;
-  async_event_queue_lock.unlock();
+}
+
+
+void Scheduler::begin_event_group(const event_type_index_t event_type_index, const double time) {
+  release_assert(event_group_time == TIME_INVALID && "Event groups cannot be nested");
+  release_assert(event_group_joined.empty());
+  event_group_type_index = event_type_index;
+  event_group_time = time;
+}
+
+
+void Scheduler::take_event_group_members(std::vector<BaseEvent*>& members) {
+  release_assert(event_group_time != TIME_INVALID);
+  // those taken from the async queue before the group began wait in the calendar,
+  // right after the event that runs the group
+  calendar.pop_events_at_front(event_group_type_index, event_group_time, members);
+  // those taken from it since then
+  schedule_events_from_async_queue();
+  members.insert(members.end(), event_group_joined.begin(), event_group_joined.end());
+  event_group_joined.clear();
+}
+
+
+void Scheduler::end_event_group(const bool iteration_started) {
+  release_assert(event_group_time != TIME_INVALID);
+  release_assert(event_group_joined.empty() && "All members of an event group must be taken");
+  if (iteration_started) {
+    last_started_iteration_time = floor_to_multiple_f(event_group_time, BUCKET_TIME_INTERVAL);
+  }
+  event_group_type_index = EVENT_TYPE_INDEX_INVALID;
+  event_group_time = TIME_INVALID;
 }
 
 
@@ -309,6 +363,11 @@ EventExecutionInfo Scheduler::handle_next_event() {
 #ifdef DEBUG_SCHEDULER
   event->dump("");
 #endif
+  // set before the event runs, its callbacks may ask for a checkpoint
+  if (event->type_index != EVENT_TYPE_INDEX_CALL_START_ITERATION_CHECKPOINT) {
+    last_started_iteration_time = floor_to_multiple_f(event_time, BUCKET_TIME_INTERVAL);
+  }
+
   event_being_executed = event;
   event->step();
   event_being_executed = nullptr;
@@ -343,6 +402,9 @@ void Scheduler::skip_events_up_to_time(const double start_time) {
       delete event;
     }
   }
+
+  // the simulation starts with the iteration that starts at start_time
+  last_started_iteration_time = floor_to_multiple_f(start_time, BUCKET_TIME_INTERVAL) - BUCKET_TIME_INTERVAL;
 }
 
 

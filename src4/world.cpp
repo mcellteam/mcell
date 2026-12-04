@@ -175,20 +175,17 @@ static double get_event_start_time(const double start_time, const double periodi
 }
 
 
-void World::schedule_checkpoint_event(
-    const uint64_t iteration, const bool continue_simulation, const API::CheckpointSaveEventContext& ctx) {
+// when the scheduler takes up the event, an event_time in an iteration that has already
+// started becomes the start of the first iteration that hasn't started
+static void schedule_checkpoint_event_at_time(
+    Scheduler& scheduler, const double event_time, const bool continue_simulation,
+    const API::CheckpointSaveEventContext& ctx) {
 
   CustomFunctionCallEvent<API::CheckpointSaveEventContext>* checkpoint_event =
       new CustomFunctionCallEvent<API::CheckpointSaveEventContext>(
           API::save_checkpoint_func, ctx, EVENT_TYPE_INDEX_CALL_START_ITERATION_CHECKPOINT);
 
-  if (iteration == 0) {
-    // schedule for the closest iteration while correctly maintaining order of events in the queue
-    checkpoint_event->event_time = TIME_INVALID;
-  }
-  else {
-    checkpoint_event->event_time = iteration;
-  }
+  checkpoint_event->event_time = event_time;
   checkpoint_event->periodicity_interval = 0; // only once
   checkpoint_event->return_from_run_n_iterations = !continue_simulation;
 
@@ -197,6 +194,25 @@ void World::schedule_checkpoint_event(
   // is set and the handling is done synchronously, but required when schedule_checkpoint is called e.g. from
   // a timer
   scheduler.schedule_event_asynchronously(checkpoint_event);
+}
+
+
+void World::schedule_checkpoint_event(
+    const uint64_t iteration, const bool continue_simulation, const API::CheckpointSaveEventContext& ctx) {
+
+  // iteration 0 asks for the iteration after the current one, as it is when the request is
+  // made: by Model.schedule_checkpoint, also from another thread (a single 64-bit read, as in
+  // Model::schedule_checkpoint), or by check_checkpointing_signal at the start of a loop step
+  const uint64_t event_iteration = (iteration == 0) ? stats.get_current_iteration() + 1 : iteration;
+  schedule_checkpoint_event_at_time(
+      scheduler, static_cast<double>(event_iteration), continue_simulation, ctx);
+}
+
+
+void World::schedule_checkpoint_event_at_next_iteration_start(const API::CheckpointSaveEventContext& ctx) {
+  // the scheduler moves an event whose time has passed to the start of the first iteration
+  // that hasn't started, so the simulation's start time asks for that iteration
+  schedule_checkpoint_event_at_time(scheduler, TIME_SIMULATION_START, true, ctx);
 }
 
 

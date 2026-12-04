@@ -600,30 +600,83 @@ schedule_checkpoint (iteration: int=0, continue_simulation: bool=False, custom_d
 ---------------------------------------------------------------------------------------------
 
 
-  | Schedules checkpoint save event that will occur when an iteration is started.  
-  | This means that it will be executed right before any other events scheduled for 
-  | the given iteration are executed.
-  | Can be called asynchronously at any time after initialization.
+  | Asks for a checkpoint\: a folder from which the simulation can be resumed.
+  | This method saves nothing itself; it records the request. Model.run_iterations
+  | saves the checkpoint when the simulation reaches the start of the requested
+  | iteration, before anything else happens in that iteration (releases, counts,
+  | visualization output, diffusion and reactions of volume and surface
+  | molecules). A checkpoint at iteration config.total_iterations is saved by
+  | Model.end_simulation.
+  | 
+  | Iterations are numbered from 0. Iteration N simulates the time from
+  | N \* time_step to (N + 1) \* time_step. A checkpoint at iteration N holds the
+  | state after N iterations (0 to N - 1), at time N \* time_step, and the resumed
+  | simulation starts with iteration N.
+  | 
+  | You can call this method at any time after Model.initialize()\: between calls
+  | of Model.run_iterations, from a callback, or from another Python thread while
+  | Model.run_iterations runs (for example with threading.Timer).
+  | 
+  | "Current iteration" below means\: while Model.run_iterations runs, the
+  | iteration being simulated; between calls, the number of iterations finished,
+  | which is the iteration that runs next.
+  | 
+  | Raises RuntimeError when called before Model.initialize(), or when iteration
+  | is not 0 and is lower than the current iteration.
+  | 
+  | Checkpoints asked for the same iteration are saved together at its start. A
+  | folder asked for more than once is saved once. If any of these requests has
+  | continue_simulation=False, the simulation stops after all of them are saved.
+  | When requests for the same folder disagree on continue_simulation, a warning
+  | says so.
+  | 
+  | Checkpoints asked for at later iterations and not saved yet are written into
+  | the saved model.py as schedule_checkpoint calls, so a simulation resumed from
+  | this checkpoint saves them as well. See also Model.save_checkpoint, which saves
+  | at once between calls of Model.run_iterations. The signals SIGUSR1, SIGUSR2
+  | and SIGALRM request a checkpoint as iteration = 0 does.
 
 * | iteration: int = 0
-  | Specifies iteration number when the checkpoint save will occur. 
-  | Please note that iterations are counted from 0.
-  | To schedule a checkpoint for the closest time as possible, keep the default value 0,
-  | this will schedule checkpoint for the beginning of the iteration with number current iteration + 1.  
-  | If calling schedule_checkpoint from a different thread (e.g. by using threading.Timer), 
-  | it is highly recommended to keep the default value 0 or choose some time that will be 
-  | for sure in the future.
+  | N > 0 asks for the start of iteration N\:
+  | - N above the current iteration\: saved when iterations 0 to N - 1 are
+  |   finished. If a call of Model.run_iterations ends exactly there, the next
+  |   call saves it before doing anything else.
+  | - N equal to the current iteration, between calls\: the next call of
+  |   Model.run_iterations saves it before doing anything else.
+  | - N equal to the current iteration while that iteration runs (from a
+  |   callback or another thread)\: iteration N has already started, so the
+  |   checkpoint is saved at the start of iteration N + 1 instead, with a
+  |   warning.
+  | - N above config.total_iterations\: never saved, without a warning.
+  | - Until the checkpoint is saved, each iteration between the current one
+  |   and N costs about 32 bytes of memory.
+  | 0 asks for the start of the next iteration (current iteration + 1)\:
+  | - while iteration K runs\: saved as soon as iteration K is finished;
+  | - between calls, after K iterations\: saved after iteration K, so
+  |   iteration K runs first;
+  | - the start of iteration 0 can't be asked for.
+  | From another thread, an explicit N may have started, or even finished, by
+  | the time the simulation takes up the request. The checkpoint is then saved
+  | at the start of the first iteration that hasn't started, with the same
+  | warning. The same holds for the iteration that 0 asks for, without a
+  | warning. While the checkpoints at the start of iteration N are being
+  | saved, N hasn't started yet\: another thread's request for N, or its
+  | Model.save_checkpoint(), is saved with them, and 0 asks for N + 1.
 
 * | continue_simulation: bool = False
-  | When false, saving the checkpoint means that we want to terminate the simulation 
-  | right after the save. The currently running function Model.run_iterations
-  | will not simulate any following iterations and execution will return from this function
-  | to execute the next statement which is usually 'model.end_simulation()'.
-  | When true, the checkpoint is saved and simulation continues uninterrupted.
+  | False\: Model.run_iterations returns right after the save, without
+  | simulating the checkpoint's iteration, and returns the number of
+  | iterations it simulated. Calling Model.run_iterations again continues the
+  | simulation. If Model.end_simulation is called instead, it simulates nothing
+  | more, so the counts and visualization output of the checkpoint's iteration
+  | are written only by the resumed simulation.
+  | True\: the simulation continues after the save.
 
 * | custom_dir: str = None
-  | Sets custom directory where the checkpoint will be stored. 
-  | The default is 'checkpoints/seed_<SEED>/it_<ITERATION>'.
+  | The folder to save into, used as given. The default is
+  | checkpoints/seed_<SEED>/it_<ITERATION>, with the checkpoint's iteration
+  | written with as many digits as config.total_iterations (it_01 when
+  | total_iterations is 40).
 
   | Example: `2760_schedule_checkpoint_async_w_timer/model.py <https://github.com/mcellteam/mcell_tests/blob/master/tests/nutmeg4_pymcell4/2760_schedule_checkpoint_async_w_timer/model.py>`_ 
 

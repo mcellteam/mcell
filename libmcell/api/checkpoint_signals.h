@@ -27,6 +27,10 @@ struct CheckpointSaveEventContext {
   Model* model;
   std::string dir_prefix;
   bool append_it_to_dir;
+  // the iteration that Model.schedule_checkpoint was called for, 0 when the request
+  // didn't name one (iteration 0, signals, Model.save_checkpoint during an iteration);
+  // the save warns when the scheduler moved the request to a later iteration
+  uint64_t requested_iteration = 0;
 };
 
 // may be called only once
