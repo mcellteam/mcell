@@ -39,6 +39,7 @@ class ReleaseEvent;
 class MolOrRxnCountTerm;
 class MolOrRxnCountItem;
 class Region;
+class CheckpointStateReader;
 
 namespace API {
 
@@ -166,6 +167,22 @@ private:
   // after init
   void convert_rng_state();
   void convert_checkpointed_molecules();
+
+  // the state saved in a checkpoint's simulation_state.bin, which
+  // Model::load_checkpoint read; replaces the two methods above
+  void restore_checkpoint_state(CheckpointStateReader& reader);
+  void restore_checkpoint_species(const CheckpointStateReader& reader);
+  // return the partition's indices for the file's tables
+  std::vector<geometry_object_index_t> restore_checkpoint_geometry_object_indices(
+      const CheckpointStateReader& reader);
+  std::vector<counted_volume_index_t> restore_checkpoint_counted_volumes(
+      const CheckpointStateReader& reader, const std::vector<geometry_object_index_t>& object_indices);
+  void restore_checkpoint_variable_rates(const CheckpointStateReader& reader);
+  void restore_checkpoint_molecules(
+      CheckpointStateReader& reader,
+      const std::vector<geometry_object_index_t>& object_indices,
+      const std::vector<counted_volume_index_t>& counted_volume_indices);
+  void restore_checkpoint_count_totals(const CheckpointStateReader& reader);
 
   Model* model;
   World* world;

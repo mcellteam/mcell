@@ -9,23 +9,25 @@
  *
 ******************************************************************************/
 
+#include <algorithm>
+#include <unordered_set>
+
 #include "api/python_exporter.h"
 #include "api/python_export_constants.h"
 #include "api/python_export_utils.h"
 #include "api/model.h"
 #include "api/species.h"
 #include "api/geometry_object.h"
-#include "api/chkpt_vol_mol.h"
-#include "api/chkpt_surf_mol.h"
-#include "api/rng_state.h"
 #include "api/checkpoint_signals.h"
 
 #include "src/util.h"
+#include "version.h"
 #include "src4/world.h"
 #include "src4/partition.h"
 #include "src4/molecule.h"
 #include "src4/custom_function_call_event.h"
 #include "src4/mol_or_rxn_count_event.h"
+#include "src4/checkpoint_state.hpp"
 
 using namespace std;
 
@@ -68,23 +70,18 @@ void PythonExporter::save_checkpoint(const std::string& output_dir_) {
 
   string instantiation_name = export_instantiation(ctx, geometry_objects_name);
 
-  // need to append - some config flag?
   string observables_name = export_observables(ctx);
-
-  // molecules
-  // - volume
-  // - surface
-  // rng state,
-  // starting, ending iterations, ...
-  // all generated variables are prefixed with state_
-  std::map<std::string, std::string> config_variable_names;
-  export_simulation_state(ctx, config_variable_names);
 
   // model
   // - config
   // - warnings
   // - notifications
-  export_model(ctx, subsystem_name, instantiation_name, observables_name, config_variable_names);
+  // - the call of load_checkpoint
+  export_model(ctx, subsystem_name, instantiation_name, observables_name);
+
+  // molecules, random generators, iteration and time, counts, ...;
+  // written last because it holds the checksums of the files above
+  write_simulation_state();
 }
 
 
@@ -143,8 +140,9 @@ std::string PythonExporter::export_observables(PythonExportContext& ctx) {
   out << get_import_star(INSTANTIATION);
   out << "\n";
 
-  // we need to set the initial_reactions_count of reaction counts here
-  // reaction counts are counted from the beginning of the simulation
+  // reaction counts are counted from the beginning of the simulation, the totals
+  // of counts of a single reaction are saved in simulation_state.bin, and the
+  // exported initial_reactions_count is 0 (CountTerm::export_to_python)
   for (auto& count: model->counts) {
     assert(is_set(count->expression));
     assert(count->count_event != nullptr);
@@ -153,12 +151,8 @@ std::string PythonExporter::export_observables(PythonExportContext& ctx) {
     auto& mol_rxn_count_items = count->count_event->mol_rxn_count_items;
     for (size_t i = 0; i < mol_rxn_count_items.size(); i++) {
       if (mol_rxn_count_items[i].terms.size() == 1) {
-        if (count->expression->node_type == ExprNodeType::LEAF) {
-          count->expression->initial_reactions_count_export_override = count->get_current_value();
-        }
-        else {
-          assert(false && "There is just one term so there must be just one leaf node");
-        }
+        assert(count->expression->node_type == ExprNodeType::LEAF &&
+            "There is just one term so there must be just one leaf node");
       }
       else {
         for (const auto& count_term: mol_rxn_count_items[i].terms) {
@@ -178,120 +172,11 @@ std::string PythonExporter::export_observables(PythonExportContext& ctx) {
 }
 
 
-// state_variable_names are indexed by Config class attribute names
-void PythonExporter::export_simulation_state(
-    PythonExportContext& ctx,
-    std::map<std::string, std::string>& config_variable_names
-) {
-  ofstream out;
-  open_and_check_file(SIMULATION_STATE, out);
-  out << IMPORT_MCELL_AS_M;
-  out << get_import_star(SUBSYSTEM);
-  out << get_import_star(GEOMETRY);
-  out << "\n";
-
-  // current iteration and time
-  gen_assign(out, NAME_INITIAL_ITERATION, world->stats.get_current_iteration());
-  config_variable_names[NAME_INITIAL_ITERATION] = NAME_INITIAL_ITERATION;
-
-  gen_assign(out, NAME_INITIAL_TIME, world->stats.get_current_iteration() * world->config.time_unit);
-  config_variable_names[NAME_INITIAL_TIME] = NAME_INITIAL_TIME;
-  out << "\n";
-
-  // molecules
-  export_molecules(out, ctx);
-
-  // rng state
-  RngState rng_state = RngState(world->rng);
-  config_variable_names[NAME_INITIAL_RNG_STATE] = rng_state.export_to_python(out, ctx);
-}
-
-
-void PythonExporter::export_molecules(std::ostream& out, PythonExportContext& ctx) {
-
-  // first export used species
-  stringstream species_out;
-  species_out << "# species used by molecules but not defined in subsystem\n";
-  species_out << NAME_SPECIES << " = m.Vector" << NAME_CLASS_SPECIES << "([ ";
-  int num_exported_species = 0;
-
-  // prepare species map
-  IdSpeciesMap id_species_map;
-  for (const BNG::Species* species: world->get_all_species().get_species_vector()) {
-    assert(id_species_map.count(species->id) == 0);
-
-    if (species->get_num_instantiations() > 0) {
-      std::shared_ptr<Species> subsystem_species = model->get_species_with_id(species->id);
-      if (is_set(subsystem_species)) {
-        // use existing object
-        id_species_map[species->id] = subsystem_species;
-      }
-      else if (!species->is_reactive_surface()){
-        // - reactive surfaces/surface classes must be defined in subsystem
-        // - create a new object and export it directly so that all the newly used species are
-        //   in the beginning of the simulation_state module file
-        shared_ptr<API::Species> new_species = make_shared<API::Species>(species->name);
-        std::string name = new_species->export_to_python(out, ctx);
-        id_species_map[species->id] = new_species;
-
-        // add it to the list of species to be used
-        if (num_exported_species != 0 && num_exported_species % 8 == 0) {
-          species_out << "\n  ";
-        }
-        species_out << name << ", ";
-      }
-    }
-  }
-  species_out << "\n])\n\n";
-  out << species_out.str();
-
-  // prepare geometry objects map
-  IdGeometryObjectMap id_geometry_object_map;
-  for (const auto& obj: model->geometry_objects) {
-    assert(obj->geometry_object_id != GEOMETRY_OBJECT_ID_INVALID);
-    id_geometry_object_map[obj->geometry_object_id] = obj;
-  }
-
-  // for each partition
-  stringstream dummy_out;
-  out << NAME_CHECKPOINTED_MOLECULES << " = [\n";
-
-  for (const MCell::Partition& p: world->get_partitions()) {
-    // for each molecule
-    for (const MCell::Molecule& m: p.get_molecules()) {
-      if (m.is_defunct()) {
-        continue;
-      }
-      assert(id_species_map.count(m.species_id) != 0);
-
-      // vol
-      PythonExportContext dummy_ctx; // we do not want to use the pointer comparison checks in export
-      if (m.is_vol()) {
-        ChkptVolMol vm = ChkptVolMol(
-            m, id_species_map, world->config.time_unit, world->config.length_unit);
-        out << IND4 << vm.export_to_python(dummy_out, ctx) << ",\n";
-      }
-      else {
-        assert(m.is_surf());
-        ChkptSurfMol sm = ChkptSurfMol(
-            m, id_species_map, world->config.time_unit, world->config.length_unit,
-            p, id_geometry_object_map);
-        out << IND4 << sm.export_to_python(dummy_out, ctx) << ",\n";
-      }
-    }
-  }
-  assert(dummy_out.str() == "" && "No other code must be exported.");
-
-  out << "]\n\n";
-}
-
-
 std::string PythonExporter::export_model(
     PythonExportContext& ctx,
     const std::string& subsystem_name,
     const std::string& instantiation_name,
-    const std::string& observables_name,
-    const std::map<std::string, std::string>& config_variable_names) {
+    const std::string& observables_name) {
 
   // prints out everything, even past releases
   // for checkpointing, we always need to fully finish the current iteration and then start the new one
@@ -306,12 +191,10 @@ std::string PythonExporter::export_model(
   out << "\n";
   out << IMPORT_MCELL_AS_M;
 
-  // TODO: version check, warning
-  out << make_section_comment("import model and saved simulation state");
+  out << make_section_comment("import model");
   out << get_import(SUBSYSTEM);
   out << get_import(INSTANTIATION);
   out << get_import(OBSERVABLES);
-  out << get_import(SIMULATION_STATE);
   out << "\n";
 
   // create model object
@@ -320,8 +203,18 @@ std::string PythonExporter::export_model(
   gen_ctor_call(out, MODEL, NAME_CLASS_MODEL, false);
   out << "\n";
 
-  // config, notifications, warnings
-  gen_assign(out, MODEL, NAME_CONFIG, model->config.export_to_python(out, ctx));
+  // config, notifications, warnings; the config without the values that a
+  // resume sets: load_checkpoint sets initial_iteration and initial_time, the
+  // section of the saved state sets append_to_count_output_data, and
+  // initial_rng_state is for checkpoints of the older format, which
+  // load_checkpoint refuses together with it; so a run resumed from a checkpoint
+  // saves the same model.py as the run that was not interrupted
+  std::shared_ptr<Config> config = model->config.copy_config();
+  config->initial_iteration = 0;
+  config->initial_time = 0;
+  config->initial_rng_state = nullptr;
+  config->append_to_count_output_data = false;
+  gen_assign(out, MODEL, NAME_CONFIG, config->export_to_python(out, ctx));
   out << "\n";
   gen_assign(out, MODEL, NAME_NOTIFICATIONS, model->notifications.export_to_python(out, ctx));
   out << "\n";
@@ -348,24 +241,15 @@ std::string PythonExporter::export_model(
   gen_assign(out, MODEL, NAME_COUNTS, observables_prefix + NAME_COUNTS);
   out << "\n";
 
-  // checkpoint-specific config
-
+  // checkpoint-specific config and the saved state, from simulation_state.bin
+  // in the directory of this model.py; load_checkpoint also sets
+  // config.initial_iteration and config.initial_time
   out << make_section_comment("saved simulation state and checkpoint config");
-  // - time step (explicit)?
-  vector<string> config_vars = { NAME_INITIAL_ITERATION, NAME_INITIAL_TIME, NAME_INITIAL_RNG_STATE };
-  for (string& var: config_vars) {
-    auto it = config_variable_names.find(var);
-    release_assert(it != config_variable_names.end());
-    gen_assign(out, MODEL, NAME_CONFIG, it->first, S(SIMULATION_STATE) + "." + it->second);
-  }
   gen_assign(out, MODEL, NAME_CONFIG, NAME_APPEND_TO_COUNT_OUTPUT_DATA, true);
-
-  out << "# internal type VectorSpecies does not provide operator += yet\n";
-  out << "for s in " << SIMULATION_STATE << "." << NAME_SPECIES << ":\n";
-  out << IND4 << MODEL << "." << NAME_SPECIES << ".append(s)\n";
-  gen_assign(out, MODEL, NAME_CHECKPOINTED_MOLECULES, S(SIMULATION_STATE) + "." + NAME_CHECKPOINTED_MOLECULES);
+  gen_method_call(out, MODEL, NAME_LOAD_CHECKPOINT, "os.path.dirname(os.path.abspath(__file__))");
   out << "\n";
 
+  // the only section with this comment, customization code may replace everything from it on
   out << make_section_comment("resume simulation");
   gen_method_call(out, MODEL, NAME_INITIALIZE);
   out << "\n";
@@ -374,7 +258,8 @@ std::string PythonExporter::export_model(
 
   gen_method_call(
       out, MODEL, NAME_RUN_ITERATIONS,
-      S(MODEL) + "." + NAME_CONFIG + "." + NAME_TOTAL_ITERATIONS + " - " + S(SIMULATION_STATE) + "." + NAME_INITIAL_ITERATION);
+      S(MODEL) + "." + NAME_CONFIG + "." + NAME_TOTAL_ITERATIONS + " - " +
+      S(MODEL) + "." + NAME_CONFIG + "." + NAME_INITIAL_ITERATION);
   gen_method_call(out, MODEL, NAME_END_SIMULATION);
   out.close();
   return MODEL;
@@ -405,6 +290,181 @@ void PythonExporter::export_checkpoint_iterations(std::ostream& out) {
     }
     out << ")\n";
   }
+}
+
+// the geometry object and the index in it of a partition's wall, as the
+// tables of simulation_state.bin refer to them
+static void set_checkpoint_wall(
+    const Partition& p, const wall_index_t wall_index,
+    const std::vector<uint32_t>& object_table_indices,
+    CheckpointMolecule& cm) {
+
+  const MCell::Wall& w = p.get_wall(wall_index);
+  const MCell::GeometryObject& obj = p.get_geometry_object(w.object_index);
+  release_assert(w.side < obj.wall_indices.size() && obj.wall_indices[w.side] == wall_index &&
+      "Wall::side must be the index of the wall in its object");
+  cm.geometry_object_index = object_table_indices[w.object_index];
+  cm.wall_in_object = w.side;
+}
+
+
+void PythonExporter::write_simulation_state() {
+  Partition& p = world->get_partition(PARTITION_ID_INITIAL);
+
+  CheckpointState state;
+  state.mcell_version = MCELL_VERSION;
+
+  state.iteration = world->stats.get_current_iteration();
+  // computed as the simulation_state.py of older checkpoints did
+  state.time = world->stats.get_current_iteration() * world->config.time_unit;
+  state.time_unit = world->config.time_unit;
+  state.length_unit = world->config.length_unit;
+  state.seed = world->config.initial_seed;
+
+  copy_rng_to_checkpoint(world->rng, state.rng);
+  copy_rng_to_checkpoint(p.aux_rng, state.aux_rng);
+
+  state.next_molecule_id = p.get_next_molecule_id_no_increment();
+  const std::vector<molecule_id_t>& order = p.get_schedulable_molecule_ids();
+  state.schedulable_molecule_ids.assign(order.begin(), order.end());
+  for (const auto& pair: p.get_paired_molecules()) {
+    state.paired_molecules.push_back({pair.first, pair.second});
+  }
+
+  // every species, in the order of the container, which is the order of their
+  // IDs; species removed by species cleanup are only marked as defunct until the
+  // container is defragmented
+  std::unordered_set<species_id_t> species_in_model;
+  for (const auto& s: model->species) {
+    species_in_model.insert(s->species_id);
+  }
+  const BNG::SpeciesContainer& all_species = world->get_all_species();
+  for (const BNG::Species* sp: all_species.get_species_vector()) {
+    if (sp->is_defunct()) {
+      continue;
+    }
+    CheckpointSpecies cs;
+    cs.id = sp->id;
+    cs.name = sp->name;
+    if (species_in_model.count(sp->id) != 0) {
+      cs.flags |= CheckpointSpecies::DEFINED_IN_MODEL;
+    }
+    if (sp->is_removable()) {
+      cs.flags |= CheckpointSpecies::REMOVABLE;
+    }
+    if (sp->was_instantiated()) {
+      cs.flags |= CheckpointSpecies::WAS_INSTANTIATED;
+    }
+    state.species.push_back(cs);
+  }
+  state.next_species_id = all_species.get_next_species_id();
+
+  // geometry objects of the partition, indexed by geometry_object_index_t
+  std::vector<uint32_t> object_table_indices(p.get_geometry_objects().size(), CHECKPOINT_INDEX_NONE);
+  for (const MCell::GeometryObject& obj: p.get_geometry_objects()) {
+    CheckpointGeometryObject co;
+    co.name = obj.name;
+    co.num_walls = obj.wall_indices.size();
+    release_assert(obj.index < object_table_indices.size());
+    object_table_indices[obj.index] = state.geometry_objects.size();
+    state.geometry_objects.push_back(co);
+  }
+
+  // counted volumes, indexed by counted_volume_index_t; uint_set is sorted
+  for (const CountedVolume& cv: p.get_counted_volumes()) {
+    release_assert(cv.index == state.counted_volumes.size());
+    std::vector<uint32_t> objects;
+    for (const geometry_object_index_t obj_index: cv.contained_in_objects) {
+      release_assert(obj_index < object_table_indices.size());
+      objects.push_back(object_table_indices[obj_index]);
+    }
+    std::sort(objects.begin(), objects.end());
+    state.counted_volumes.push_back(objects);
+  }
+
+  for (const BNG::RxnRule* rxn: world->get_all_rxns().get_rxn_rules_vector()) {
+    if (!rxn->base_variable_rates.empty()) {
+      CheckpointVariableRate vr;
+      vr.rxn_rule_id = rxn->id;
+      vr.num_entries = rxn->base_variable_rates.size();
+      vr.next_index = rxn->get_next_variable_rate_index();
+      vr.rate_constant = rxn->base_rate_constant;
+      state.variable_rates.push_back(vr);
+    }
+  }
+
+  // the totals of counts of a single reaction, without their multipliers;
+  // export_observables refused counts of expressions with reaction terms
+  for (const auto& count: model->counts) {
+    CheckpointCount cc;
+    cc.name = count->name;
+    cc.file_name = count->file_name;
+    const auto& items = count->count_event->mol_rxn_count_items;
+    if (items.size() == 1 && items[0].terms.size() == 1 && items[0].terms[0].is_rxn_count()) {
+      // a single term has a positive sign, so its total is not negative
+      release_assert(items[0].terms[0].sign_in_expression > 0);
+      cc.has_reaction_total = true;
+      // a whole number
+      cc.reaction_total = static_cast<uint64_t>(count->count_event->get_single_count_value_without_multiplier());
+    }
+    state.counts.push_back(cc);
+  }
+
+  state.vertices_moved = p.get_vertex_moves_count() != 0;
+  state.num_rxn_callbacks = world->callbacks.get_num_rxn_callbacks();
+  state.num_mol_wall_hit_callbacks = world->callbacks.get_num_mol_wall_hit_callbacks();
+
+  for (const char* name: {SUBSYSTEM, GEOMETRY, INSTANTIATION, OBSERVABLES, MODEL}) {
+    CheckpointFileChecksum fc;
+    fc.name = S(name) + PY_EXT;
+    fc.xxh64 = xxh64_of_file(output_dir + fc.name, fc.size);
+    state.file_checksums.push_back(fc);
+  }
+
+  // every molecule of the partition, also those defunct ones that are still in
+  // the order in which molecules are simulated (see DefragmentationEvent)
+  const std::vector<MCell::Molecule>& molecules = p.get_molecules();
+  state.num_molecules = molecules.size();
+
+  CheckpointStateWriter writer(output_dir + SIMULATION_STATE + BIN_EXT, state);
+  for (const MCell::Molecule& m: molecules) {
+    CheckpointMolecule cm;
+    cm.id = m.id;
+    cm.species_id = m.species_id;
+    if (all_species.is_valid_id(m.species_id)) {
+      if (!all_species.get(m.species_id).can_diffuse()) {
+        cm.checkpoint_flags |= CheckpointMolecule::NOT_DIFFUSING_AT_SAVE;
+      }
+    }
+    else {
+      // only a defunct molecule can have a species that species cleanup removed
+      release_assert(m.is_defunct());
+    }
+    cm.flags = m.flags;
+    cm.diffusion_time = m.diffusion_time;
+    cm.unimol_rxn_time = m.unimol_rxn_time;
+    cm.birthday = m.birthday;
+    if (m.is_vol()) {
+      cm.subpart_or_tile_index = m.v.subpart_index;
+      cm.pos = {m.v.pos.x, m.v.pos.y, m.v.pos.z};
+      if (m.v.counted_volume_index != COUNTED_VOLUME_INDEX_INVALID) {
+        release_assert(m.v.counted_volume_index < state.counted_volumes.size());
+        cm.counted_volume_index = m.v.counted_volume_index;
+      }
+      if (m.v.previous_wall_index != WALL_INDEX_INVALID) {
+        set_checkpoint_wall(p, m.v.previous_wall_index, object_table_indices, cm);
+      }
+    }
+    else {
+      assert(m.is_surf());
+      cm.subpart_or_tile_index = m.s.grid_tile_index;
+      cm.pos = {m.s.pos.x, m.s.pos.y, 0};
+      cm.orientation = m.s.orientation;
+      set_checkpoint_wall(p, m.s.wall_index, object_table_indices, cm);
+    }
+    writer.write_molecule(cm);
+  }
+  writer.finish();
 }
 
 } // namespace API

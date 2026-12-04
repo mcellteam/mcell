@@ -40,17 +40,16 @@ private:
   std::string export_geometry(PythonExportContext& ctx);
   std::string export_instantiation(PythonExportContext& ctx, const std::string& geometry_objects_name);
   std::string export_observables(PythonExportContext& ctx);
-  void export_simulation_state(
-      PythonExportContext& ctx, std::map<std::string, std::string>& config_variable_names);
-  void export_molecules(std::ostream& out, PythonExportContext& ctx);
 
   std::string export_model(
       PythonExportContext& ctx,
       const std::string& subsystem_name,
       const std::string& instantiation_name,
-      const std::string& observables_name,
-      const std::map<std::string, std::string>& config_variable_names);
+      const std::string& observables_name);
   void export_checkpoint_iterations(std::ostream& out);
+
+  // simulation_state.bin, with the checksums of the Python files written before it
+  void write_simulation_state();
 
 
   Model* model;

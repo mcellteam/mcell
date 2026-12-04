@@ -129,6 +129,7 @@ public:
   virtual void export_to_bngl(const std::string& file_name, const BNGSimulationMethod simulation_method = BNGSimulationMethod::ODE) = 0;
   virtual void save_checkpoint(const std::string& custom_dir = STR_UNSET) = 0;
   virtual void schedule_checkpoint(const uint64_t iteration = 0, const bool continue_simulation = false, const std::string& custom_dir = STR_UNSET) = 0;
+  virtual void load_checkpoint(const std::string& dir) = 0;
 }; // GenModel
 
 class Model;

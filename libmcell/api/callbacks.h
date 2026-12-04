@@ -154,6 +154,20 @@ public:
   // returns true if reaction should be cancelled
   bool do_rxn_callback(std::shared_ptr<ReactionInfo> info);
 
+  // how many callbacks are registered, recorded in a checkpoint because it
+  // cannot save Python functions
+  size_t get_num_rxn_callbacks() const {
+    return rxn_callbacks.size();
+  }
+
+  size_t get_num_mol_wall_hit_callbacks() const {
+    size_t res = 0;
+    for (const auto& object_and_species: mol_wall_hit_callbacks) {
+      res += object_and_species.second.size();
+    }
+    return res;
+  }
+
 private:
 
   std::map<BNG::rxn_rule_id_t, RxnCallbackInfo> rxn_callbacks;

@@ -37,6 +37,7 @@ set(SRC4_SOURCE_FILES
     region_utils.cpp
     bng_data_to_datamodel_converter.cpp
     bngl_exporter.cpp
+    checkpoint_state.cpp
 )
 
 # The geometry analysis that replaced VTK, and the mesh table and checks that
@@ -90,6 +91,10 @@ endif()
 set_source_files_properties(mesh_utils.cpp PROPERTIES COMPILE_OPTIONS
     "${MCELL_CXX23};${MCELL_CXX23_GLM}")
 
+# The state file of a checkpoint, simulation_state.bin; it includes no MCell
+# header but xxh64.hpp, so it needs only the C++23 flag.
+set_source_files_properties(checkpoint_state.cpp PROPERTIES COMPILE_OPTIONS "${MCELL_CXX23}")
+
 # The exported volume of a compartment, its volume times length_unit^3 minus
 # the volumes of its children, is one multiply-subtract
 # (BNGLExporter::set_compartment_volumes_and_areas). Contracted, as Clang does
@@ -115,11 +120,21 @@ add_library(mcell_geometry STATIC
 add_library(MCell::geometry ALIAS mcell_geometry)
 target_include_directories(mcell_geometry PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
+# XXH64, the hash of the checksums of a checkpoint's files. It depends on
+# nothing else in MCell, so xxh64_test can link it alone. C++23, as the other
+# new files.
+add_library(mcell_xxh64 STATIC
+    xxh64.cpp
+)
+add_library(MCell::xxh64 ALIAS mcell_xxh64)
+target_include_directories(mcell_xxh64 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+set_source_files_properties(xxh64.cpp PROPERTIES COMPILE_OPTIONS "${MCELL_CXX23}")
+
 add_library(${PROJECT_NAME} STATIC
     ${SRC4_SOURCE_FILES}
 )
 add_library(MCell::mcell4 ALIAS ${PROJECT_NAME})
-target_link_libraries(${PROJECT_NAME} PUBLIC MCell::geometry)
+target_link_libraries(${PROJECT_NAME} PUBLIC MCell::geometry MCell::xxh64)
 
 # Usage requirements (PUBLIC dirs propagate to mcell / mcell4_so which link mcell4).
 target_include_directories(${PROJECT_NAME} PUBLIC

@@ -39,6 +39,7 @@ const char* const PARAMETER_OVERRIDES = "parameter_overrides";
 const char* const NOT_DEFINED = "not_defined";
 
 const char* const PY_EXT = ".py";
+const char* const BIN_EXT = ".bin";
 const char* const BNGL_EXT = ".bngl";
 
 const char* const IMPORT = "import";

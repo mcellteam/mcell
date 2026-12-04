@@ -11,10 +11,12 @@
 
 #include "model.h"
 
+#include <filesystem>
 #include <string>
 
 #include "api/mcell4_converter.h"
 #include "api/python_exporter.h"
+#include "api/python_export_constants.h"
 #include "api/api_utils.h"
 #include "api/molecule.h"
 
@@ -38,6 +40,7 @@
 #include "viz_output_event.h"
 #include "custom_function_call_event.h"
 #include "bngl_exporter.h"
+#include "checkpoint_state.hpp"
 
 #include "bng/rxn_class.h"
 
@@ -86,6 +89,21 @@ void Model::initialize(const bool print_copyright) {
     throw RuntimeError("Model.initialize() can be called only once");
   }
 
+  if (checkpoint_loaded) {
+    // the restored molecules' times count from the checkpoint's iteration
+    const CheckpointState& state = checkpoint_state->get_state();
+    if (config.initial_iteration != state.iteration || config.initial_time != state.time) {
+      throw RuntimeError(S(NAME_CLASS_CONFIG) + "." + NAME_INITIAL_ITERATION + " and " +
+          NAME_CLASS_CONFIG + "." + NAME_INITIAL_TIME + " cannot be changed after " +
+          NAME_CLASS_MODEL + "." + NAME_LOAD_CHECKPOINT + "() set them.");
+    }
+    if (!checkpointed_molecules.empty() || is_set(config.initial_rng_state)) {
+      throw RuntimeError(S(NAME_CLASS_MODEL) + "." + NAME_LOAD_CHECKPOINT + "() cannot be combined with " +
+          NAME_CLASS_MODEL + "." + NAME_CHECKPOINTED_MOLECULES + " or " +
+          NAME_CLASS_CONFIG + "." + NAME_INITIAL_RNG_STATE + ", which only checkpoints of the older format use.");
+    }
+  }
+
   // semantic checks of the following classes must be called manually because
   // their contents may have changed and check_semantics is automatically called only from their ctor
   config.check_semantics();
@@ -121,11 +139,12 @@ void Model::initialize(const bool print_copyright) {
 
   world->init_simulation(world->config.get_simulation_start_time());
 
-  // convert also rng state checkpointed molecules,
-  // must be done after world initialization
+  // convert also rng state checkpointed molecules, or restore the state that
+  // load_checkpoint loaded; must be done after world initialization
   converter.convert_after_init();
+  checkpoint_state.reset(); // closes simulation_state.bin
 
-  if (!checkpointed_molecules.empty()) {
+  if (!checkpointed_molecules.empty() || checkpoint_loaded) {
     warn_about_rates_set_before_resume();
   }
 
@@ -714,6 +733,45 @@ void Model::schedule_checkpoint(
   }
 
   world->schedule_checkpoint_event(iteration, continue_simulation, ctx);
+}
+
+
+void Model::load_checkpoint(const std::string& dir) {
+  if (initialized) {
+    throw RuntimeError(S(NAME_CLASS_MODEL) + "." + NAME_LOAD_CHECKPOINT +
+        "() cannot be called after model is initialized.");
+  }
+  if (checkpoint_loaded) {
+    throw RuntimeError(S(NAME_CLASS_MODEL) + "." + NAME_LOAD_CHECKPOINT + "() can be called only once.");
+  }
+
+  namespace fs = std::filesystem;
+  const fs::path dir_path(dir);
+  const fs::path state_file = dir_path / (S(SIMULATION_STATE) + BIN_EXT);
+  std::error_code ec;
+  if (!fs::is_regular_file(state_file, ec)) {
+    if (fs::is_regular_file(dir_path / (S(SIMULATION_STATE) + PY_EXT), ec)) {
+      throw RuntimeError(S("Checkpoint ") + dir + " was saved in the older format, without " +
+          SIMULATION_STATE + BIN_EXT + ". Resume it by running its own " + MODEL + PY_EXT + ".");
+    }
+    throw RuntimeError(S("Directory ") + dir + " is not a checkpoint, it has no " +
+        SIMULATION_STATE + BIN_EXT + ".");
+  }
+
+  // reads the header and the tables; initialize() reads the molecules
+  std::shared_ptr<CheckpointStateReader> reader = make_shared<CheckpointStateReader>(state_file.string());
+  const CheckpointState& state = reader->get_state();
+
+  if (state.vertices_moved) {
+    throw RuntimeError(S("Checkpoint ") + dir + " cannot be resumed, vertices of its geometry were " +
+        "moved during the run, and checkpoints do not save moved geometry.");
+  }
+
+  config.initial_iteration = state.iteration;
+  config.initial_time = state.time;
+
+  checkpoint_state = reader;
+  checkpoint_loaded = true;
 }
 
 

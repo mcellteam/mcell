@@ -900,6 +900,12 @@ class Model():
         ) -> None:
         pass
 
+    def load_checkpoint(
+            self,
+            dir : str
+        ) -> None:
+        pass
+
     def add_species(
             self,
             s : Species

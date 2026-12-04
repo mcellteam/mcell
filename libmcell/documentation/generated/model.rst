@@ -628,6 +628,25 @@ schedule_checkpoint (iteration: int=0, continue_simulation: bool=False, custom_d
   | Example: `2760_schedule_checkpoint_async_w_timer/model.py <https://github.com/mcellteam/mcell_tests/blob/master/tests/nutmeg4_pymcell4/2760_schedule_checkpoint_async_w_timer/model.py>`_ 
 
 
+.. _Model__load_checkpoint:
+
+load_checkpoint (dir: str)
+--------------------------
+
+
+  | Loads the state saved in a checkpoint into this model, so that the next initialize()
+  | resumes the simulation from it. The model is built from the checkpoint's own files,
+  | which hold the definitions in force at the save, as the checkpoint's model.py does.
+  | The checkpoint supplies the molecules, the random number generator state, iteration
+  | and time, and reaction-count totals.
+  | It sets config.initial_iteration and config.initial_time to the checkpoint's iteration
+  | and time.
+  | Must be called after all model components were added and before initialize().
+
+* | dir: str
+  | Checkpoint directory, e.g. 'checkpoints/seed_00001/it_06000'.
+
+
 .. _Model__add_species:
 
 add_species (s: Species)

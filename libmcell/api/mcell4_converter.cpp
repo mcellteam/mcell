@@ -10,6 +10,8 @@
 ******************************************************************************/
 
 #include <algorithm>
+#include <array>
+#include <charconv>
 #include <sstream>
 #include <iomanip>
 
@@ -26,6 +28,7 @@
 #include "mcell_structs_shared.h"
 #include "custom_function_call_event.h"
 #include "mesh_utils.hpp"
+#include "checkpoint_state.hpp"
 
 
 #include "bng/bng.h"
@@ -1835,8 +1838,16 @@ void MCell4Converter::check_all_mol_types_have_diffusion_const() {
 
 // must be called after world initialization
 void MCell4Converter::convert_after_init() {
-  convert_rng_state();
-  convert_checkpointed_molecules();
+  std::shared_ptr<CheckpointStateReader> checkpoint_state = model->get_checkpoint_state();
+  if (checkpoint_state) {
+    // Model::initialize refuses Config.initial_rng_state and Model.checkpointed_molecules
+    // together with Model.load_checkpoint
+    restore_checkpoint_state(*checkpoint_state);
+  }
+  else {
+    convert_rng_state();
+    convert_checkpointed_molecules();
+  }
 }
 
 
@@ -1928,6 +1939,453 @@ void MCell4Converter::convert_checkpointed_molecules() {
 
       p.add_surface_molecule(res_m, 0);
     }
+  }
+}
+
+
+// ------------------------------- resume from simulation_state.bin -------------------------------
+
+// errors of a checkpoint that this model cannot resume; the checkpoint's own
+// model.py resumes it with the model that saved it, so these occur only when a
+// model differs from it
+[[noreturn]] static void checkpoint_mismatch(const CheckpointStateReader& reader, const std::string& what) {
+  throw RuntimeError("Checkpoint file " + reader.get_file_name() + " does not match the model, " + what + ".");
+}
+
+
+// errors of a file whose contents contradict themselves
+[[noreturn]] static void checkpoint_damaged(const CheckpointStateReader& reader, const std::string& what) {
+  throw RuntimeError("Checkpoint file " + reader.get_file_name() + " is damaged, " + what + ".");
+}
+
+
+// the shortest text that reads back as the same value
+static std::string double_to_str(const double value) {
+  std::array<char, 32> text;
+  const std::to_chars_result res = std::to_chars(text.data(), text.data() + text.size(), value);
+  return std::string(text.data(), res.ptr);
+}
+
+
+// a wall saved as its geometry object and its index in the object
+static wall_index_t checkpoint_wall_index(
+    const CheckpointStateReader& reader, const Partition& p, const CheckpointMolecule& cm,
+    const std::vector<geometry_object_index_t>& object_indices) {
+
+  if (cm.geometry_object_index >= object_indices.size()) {
+    checkpoint_damaged(reader, "molecule " + to_string(cm.id) + " refers to a geometry object it does not list");
+  }
+  const MCell::GeometryObject& obj = p.get_geometry_object(object_indices[cm.geometry_object_index]);
+  if (cm.wall_in_object >= obj.wall_indices.size()) {
+    checkpoint_damaged(reader, "molecule " + to_string(cm.id) + " refers to wall " +
+        to_string(cm.wall_in_object) + " of object " + obj.name + ", which has " +
+        to_string(obj.wall_indices.size()) + " walls");
+  }
+  return obj.wall_indices[cm.wall_in_object];
+}
+
+
+// the state is restored exactly as it was saved, so that the resumed run continues
+// as the run that saved it did: times and positions in internal units, the species
+// with their IDs, the molecules with the order in which they are simulated, the
+// volumes counted for them and their pairs, both random generators, the
+// variable-rate positions and the reaction-count totals
+void MCell4Converter::restore_checkpoint_state(CheckpointStateReader& reader) {
+  const CheckpointState& state = reader.get_state();
+  Partition& p = world->get_partition(PARTITION_ID_INITIAL);
+
+  if (state.time_unit != world->config.time_unit) {
+    checkpoint_mismatch(reader, "its time step is " + double_to_str(state.time_unit) +
+        " s and the model's is " + double_to_str(world->config.time_unit) + " s");
+  }
+  if (state.length_unit != world->config.length_unit) {
+    checkpoint_mismatch(reader, "its length unit, 1/sqrt(surface_grid_density), is " +
+        double_to_str(state.length_unit) + " um and the model's is " +
+        double_to_str(world->config.length_unit) + " um");
+  }
+
+  restore_checkpoint_species(reader);
+
+  const std::vector<geometry_object_index_t> object_indices =
+      restore_checkpoint_geometry_object_indices(reader);
+  const std::vector<counted_volume_index_t> counted_volume_indices =
+      restore_checkpoint_counted_volumes(reader, object_indices);
+
+  restore_checkpoint_variable_rates(reader);
+  restore_checkpoint_molecules(reader, object_indices, counted_volume_indices);
+  restore_checkpoint_count_totals(reader);
+
+  // last, adding molecules must not draw from them
+  copy_rng_from_checkpoint(state.rng, world->rng);
+  copy_rng_from_checkpoint(state.aux_rng, p.aux_rng);
+}
+
+
+// the species container gets the species and IDs it had at the save: in the
+// saved run, species were created during the run, and species cleanup removed
+// some of them, maybe also species that initialization had created
+void MCell4Converter::restore_checkpoint_species(const CheckpointStateReader& reader) {
+  const CheckpointState& state = reader.get_state();
+  BNG::SpeciesContainer& all_species = world->get_all_species();
+
+  std::map<species_id_t, const CheckpointSpecies*> saved_species;
+  for (const CheckpointSpecies& cs: state.species) {
+    if (!saved_species.emplace(cs.id, &cs).second) {
+      checkpoint_damaged(reader, "it lists species ID " + to_string(cs.id) + " twice");
+    }
+  }
+
+  // species that initialization created and that species cleanup removed in the
+  // saved run; they may not be removable here, because SpeciesContainer::add marks
+  // the species added before a removable one, and the run's later species are
+  // not there yet
+  std::vector<species_id_t> removed_species;
+  for (const BNG::Species* sp: all_species.get_species_vector()) {
+    auto it = saved_species.find(sp->id);
+    if (it == saved_species.end()) {
+      if (sp->get_num_instantiations() != 0) {
+        checkpoint_mismatch(reader, "it does not have the model's species " + sp->name);
+      }
+      removed_species.push_back(sp->id);
+    }
+    else if (it->second->name != sp->name) {
+      checkpoint_mismatch(reader, "species ID " + to_string(sp->id) + " is " + it->second->name +
+          " in it and " + sp->name + " in the model");
+    }
+  }
+  if (!removed_species.empty()) {
+    // as SpeciesCleanupEvent removes them
+    world->get_all_rxns().reset_caches();
+    for (const species_id_t id: removed_species) {
+      all_species.get(id).set_is_removable();
+      if (all_species.get(id).is_vol()) {
+        for (Partition& part: world->get_partitions()) {
+          part.remove_from_known_vol_species(id);
+        }
+      }
+      all_species.remove(id);
+      world->get_all_rxns().remove_species_id_references(id);
+    }
+    all_species.defragment();
+  }
+
+  // species created during the saved run, in the order of their IDs, each with its ID
+  BNG::BNGData& bng_data = world->bng_engine.get_data();
+  for (const CheckpointSpecies& cs: state.species) {
+    if (all_species.is_valid_id(cs.id)) {
+      continue; // its name was compared above
+    }
+    if ((cs.flags & CheckpointSpecies::DEFINED_IN_MODEL) != 0) {
+      checkpoint_mismatch(reader, "the model does not define its species " + cs.name);
+    }
+    if (cs.id < all_species.get_next_species_id()) {
+      checkpoint_mismatch(reader, "the model has no species with ID " + to_string(cs.id) +
+          ", which is " + cs.name + " in it");
+    }
+    BNG::Cplx cplx(&bng_data);
+    if (BNG::parse_single_cplx_string(cs.name, bng_data, cplx) != 0) {
+      checkpoint_mismatch(reader, "its species " + cs.name + " cannot be parsed with the model's definitions");
+    }
+    BNG::Species* new_species = new BNG::Species(cplx, bng_data, world->bng_engine.get_config());
+    all_species.set_next_species_id(cs.id);
+    // removability is set below
+    const species_id_t id = all_species.find_or_add_delete_if_exist(new_species, false);
+    if (id != cs.id || all_species.get(id).name != cs.name) {
+      checkpoint_mismatch(reader, "its species " + cs.name + " with ID " + to_string(cs.id) +
+          " is " + all_species.get(id).name + " with ID " + to_string(id) + " in the model");
+    }
+  }
+
+  if (state.next_species_id < all_species.get_next_species_id()) {
+    checkpoint_damaged(reader, "its next species ID " + to_string(state.next_species_id) +
+        " is not above the IDs of its species");
+  }
+  all_species.set_next_species_id(state.next_species_id);
+
+  // the flags as they were: which species cleanup may remove; SpeciesContainer::add
+  // marks the species added before a removable one, so these flags depend on the
+  // run's history; and whether reaction classes are created for a species with all
+  // species or only with those instantiated
+  for (const CheckpointSpecies& cs: state.species) {
+    BNG::Species& sp = all_species.get(cs.id);
+    sp.set_flag(BNG::SPECIES_FLAG_IS_REMOVABLE, (cs.flags & CheckpointSpecies::REMOVABLE) != 0);
+    if (!sp.is_reactive_surface()) {
+      sp.set_was_instantiated((cs.flags & CheckpointSpecies::WAS_INSTANTIATED) != 0);
+    }
+  }
+}
+
+
+std::vector<geometry_object_index_t> MCell4Converter::restore_checkpoint_geometry_object_indices(
+    const CheckpointStateReader& reader) {
+
+  const CheckpointState& state = reader.get_state();
+  const Partition& p = world->get_partition(PARTITION_ID_INITIAL);
+
+  if (state.geometry_objects.size() != p.get_geometry_objects().size()) {
+    checkpoint_mismatch(reader, "it has " + to_string(state.geometry_objects.size()) +
+        " geometry objects and the model has " + to_string(p.get_geometry_objects().size()));
+  }
+  std::map<std::string, const MCell::GeometryObject*> objects_by_name;
+  for (const MCell::GeometryObject& obj: p.get_geometry_objects()) {
+    objects_by_name[obj.name] = &obj;
+  }
+
+  std::vector<geometry_object_index_t> res;
+  std::vector<bool> used(p.get_geometry_objects().size(), false);
+  for (const CheckpointGeometryObject& co: state.geometry_objects) {
+    auto it = objects_by_name.find(co.name);
+    if (it == objects_by_name.end()) {
+      checkpoint_mismatch(reader, "the model has no geometry object " + co.name);
+    }
+    const MCell::GeometryObject& obj = *it->second;
+    if (obj.wall_indices.size() != co.num_walls) {
+      checkpoint_mismatch(reader, "geometry object " + co.name + " has " + to_string(co.num_walls) +
+          " walls in it and " + to_string(obj.wall_indices.size()) + " in the model");
+    }
+    if (used[obj.index]) {
+      checkpoint_damaged(reader, "it lists geometry object " + co.name + " twice");
+    }
+    used[obj.index] = true;
+    res.push_back(obj.index);
+  }
+  return res;
+}
+
+
+// the counted volumes of the saved run are added in their order, so they get
+// the same indices when the model is the one that saved
+std::vector<counted_volume_index_t> MCell4Converter::restore_checkpoint_counted_volumes(
+    const CheckpointStateReader& reader, const std::vector<geometry_object_index_t>& object_indices) {
+
+  Partition& p = world->get_partition(PARTITION_ID_INITIAL);
+  std::vector<counted_volume_index_t> res;
+  for (const std::vector<uint32_t>& objects: reader.get_state().counted_volumes) {
+    CountedVolume cv;
+    for (const uint32_t i: objects) {
+      if (i >= object_indices.size()) {
+        checkpoint_damaged(reader, "a counted volume refers to a geometry object it does not list");
+      }
+      cv.contained_in_objects.insert(object_indices[i]);
+    }
+    res.push_back(p.find_or_add_counted_volume(cv));
+  }
+  return res;
+}
+
+
+void MCell4Converter::restore_checkpoint_variable_rates(const CheckpointStateReader& reader) {
+  const CheckpointState& state = reader.get_state();
+  BNG::RxnContainer& all_rxns = world->get_all_rxns();
+  const std::vector<BNG::RxnRule*>& rxns = all_rxns.get_rxn_rules_vector();
+
+  size_t num_with_variable_rates = 0;
+  for (const BNG::RxnRule* rxn: rxns) {
+    if (!rxn->base_variable_rates.empty()) {
+      num_with_variable_rates++;
+    }
+  }
+  if (num_with_variable_rates != state.variable_rates.size()) {
+    checkpoint_mismatch(reader, "it has " + to_string(state.variable_rates.size()) +
+        " reactions with variable rates and the model has " + to_string(num_with_variable_rates));
+  }
+
+  for (const CheckpointVariableRate& vr: state.variable_rates) {
+    if (vr.rxn_rule_id >= rxns.size() || rxns[vr.rxn_rule_id]->base_variable_rates.size() != vr.num_entries) {
+      checkpoint_mismatch(reader, "the model has no reaction with ID " + to_string(vr.rxn_rule_id) +
+          " and a table of " + to_string(vr.num_entries) + " variable rates");
+    }
+    if (vr.next_index > vr.num_entries) {
+      checkpoint_damaged(reader, "a position in a table of variable rates is past its end");
+    }
+    rxns[vr.rxn_rule_id]->restore_variable_rate_state(vr.next_index, vr.rate_constant);
+  }
+}
+
+
+void MCell4Converter::restore_checkpoint_molecules(
+    CheckpointStateReader& reader,
+    const std::vector<geometry_object_index_t>& object_indices,
+    const std::vector<counted_volume_index_t>& counted_volume_indices) {
+
+  const CheckpointState& state = reader.get_state();
+  Partition& p = world->get_partition(PARTITION_ID_INITIAL);
+  const BNG::SpeciesContainer& all_species = world->get_all_species();
+
+  // releases before the resume time were skipped
+  release_assert(p.get_molecules().empty() && "No molecules may exist before a checkpoint's are added");
+
+  // the file is read in parts, so that a large one needs little memory
+  const size_t MOLECULES_PER_PART = 65536;
+
+  std::vector<bool> used_ids(state.next_molecule_id, false);
+  std::vector<CheckpointMolecule> records;
+  while (reader.read_molecules(records, MOLECULES_PER_PART) != 0) {
+    for (const CheckpointMolecule& cm: records) {
+      if (cm.id >= state.next_molecule_id || used_ids[cm.id]) {
+        checkpoint_damaged(reader, "molecule ID " + to_string(cm.id) +
+            " is listed twice or is not below the next molecule ID");
+      }
+      used_ids[cm.id] = true;
+
+      const bool is_vol = (cm.flags & MOLECULE_FLAG_VOL) != 0;
+      if (is_vol == ((cm.flags & MOLECULE_FLAG_SURF) != 0)) {
+        checkpoint_damaged(reader, "molecule " + to_string(cm.id) + " is not either a volume or a surface molecule");
+      }
+      const bool is_defunct = (cm.flags & MOLECULE_FLAG_DEFUNCT) != 0;
+      if (!is_defunct && !(all_species.is_valid_id(cm.species_id) &&
+          all_species.get(cm.species_id).is_vol() == is_vol)) {
+        checkpoint_damaged(reader, "molecule " + to_string(cm.id) + " has an unknown species or one of the other kind");
+      }
+
+      MCell::Molecule m;
+      m.id = cm.id;
+      m.species_id = cm.species_id;
+      m.flags = cm.flags;
+      m.diffusion_time = cm.diffusion_time;
+      m.unimol_rxn_time = cm.unimol_rxn_time;
+      m.birthday = cm.birthday;
+
+      if (is_vol) {
+        m.reset_vol_data();
+        m.v.pos = Vec3(cm.pos[0], cm.pos[1], cm.pos[2]);
+        // as it was tracked during the run, computing it again from the position
+        // can give another volume close to a wall
+        if (cm.counted_volume_index != CHECKPOINT_INDEX_NONE) {
+          if (cm.counted_volume_index >= counted_volume_indices.size()) {
+            checkpoint_damaged(reader, "molecule " + to_string(cm.id) + " refers to a counted volume it does not list");
+          }
+          m.v.counted_volume_index = counted_volume_indices[cm.counted_volume_index];
+        }
+        // used by clamps
+        if (cm.geometry_object_index != CHECKPOINT_INDEX_NONE) {
+          m.v.previous_wall_index = checkpoint_wall_index(reader, p, cm, object_indices);
+        }
+
+        if (is_defunct) {
+          m.v.subpart_index = cm.subpart_or_tile_index;
+          m.v.reactant_subpart_index = cm.subpart_or_tile_index;
+          p.add_defunct_molecule_from_checkpoint(m);
+        }
+        else {
+          if (m.v.counted_volume_index == COUNTED_VOLUME_INDEX_INVALID) {
+            checkpoint_damaged(reader, "volume molecule " + to_string(cm.id) + " has no counted volume");
+          }
+          if (!p.in_this_partition(m.v.pos)) {
+            checkpoint_mismatch(reader, "volume molecule " + to_string(cm.id) + " is outside the partition");
+          }
+          // computes the subpartition and adds the molecule to the reactant maps
+          const MCell::Molecule& added = p.add_volume_molecule(m);
+          if (added.v.subpart_index != cm.subpart_or_tile_index || added.species_id != cm.species_id) {
+            checkpoint_mismatch(reader, "volume molecule " + to_string(cm.id) +
+                " gets another subpartition or compartment in the model");
+          }
+        }
+      }
+      else {
+        m.reset_surf_data();
+        m.s.pos = Vec2(cm.pos[0], cm.pos[1]);
+        m.s.orientation = cm.orientation;
+        if (cm.geometry_object_index == CHECKPOINT_INDEX_NONE) {
+          checkpoint_damaged(reader, "surface molecule " + to_string(cm.id) + " has no wall");
+        }
+        m.s.wall_index = checkpoint_wall_index(reader, p, cm, object_indices);
+        m.s.grid_tile_index = cm.subpart_or_tile_index;
+
+        if (is_defunct) {
+          // its tile was freed when it became defunct
+          p.add_defunct_molecule_from_checkpoint(m);
+        }
+        else {
+          // the grid is initialized as when the first molecule was placed onto the wall
+          MCell::Wall& w = p.get_wall(m.s.wall_index);
+          if (!w.has_initialized_grid()) {
+            w.initialize_grid(p);
+          }
+          if (m.s.grid_tile_index >= w.grid.num_tiles ||
+              w.grid.get_molecule_on_tile(m.s.grid_tile_index) != MOLECULE_ID_INVALID) {
+            checkpoint_damaged(reader, "surface molecule " + to_string(cm.id) +
+                " is on a tile that does not exist or holds another molecule");
+          }
+          w.grid.set_molecule_tile(m.s.grid_tile_index, m.id);
+          const MCell::Molecule& added = p.add_surface_molecule(m);
+          if (added.species_id != cm.species_id) {
+            checkpoint_mismatch(reader, "surface molecule " + to_string(cm.id) +
+                " gets another compartment in the model");
+          }
+        }
+      }
+    }
+  }
+
+  // the order in which molecules are simulated: the molecules that need to be
+  // scheduled, which adding them listed, and defunct molecules that the next
+  // defragmentation removes
+  std::vector<bool> in_saved_order(state.next_molecule_id, false);
+  size_t num_live_in_saved_order = 0;
+  for (const uint32_t id: state.schedulable_molecule_ids) {
+    if (id >= state.next_molecule_id || !used_ids[id] || in_saved_order[id]) {
+      checkpoint_damaged(reader, "the order in which molecules are simulated lists molecule ID " +
+          to_string(id) + ", which is not a molecule or is listed twice");
+    }
+    in_saved_order[id] = true;
+    if (!p.get_m(id).is_defunct()) {
+      num_live_in_saved_order++;
+    }
+  }
+  const std::vector<molecule_id_t>& added_order = p.get_schedulable_molecule_ids();
+  for (const molecule_id_t id: added_order) {
+    if (!in_saved_order[id]) {
+      checkpoint_mismatch(reader, "molecule " + to_string(id) +
+          ", which needs to be scheduled, is missing from the order in which molecules are simulated");
+    }
+  }
+  if (num_live_in_saved_order != added_order.size()) {
+    checkpoint_mismatch(reader, "the order in which molecules are simulated lists molecules that need not be scheduled");
+  }
+  p.restore_molecule_order_from_checkpoint(state.next_molecule_id, state.schedulable_molecule_ids);
+
+  // the pairs of surface molecules that bind walls together, as they were, also
+  // those of defunct molecules
+  std::map<molecule_id_t, molecule_id_t> pairs;
+  for (const std::array<uint32_t, 2>& pair: state.paired_molecules) {
+    if (pair[0] >= state.next_molecule_id || pair[1] >= state.next_molecule_id) {
+      checkpoint_damaged(reader, "the pair of molecules " + to_string(pair[0]) + " and " +
+          to_string(pair[1]) + " has an ID that is not below the next molecule ID");
+    }
+    if (!pairs.emplace(pair[0], pair[1]).second) {
+      checkpoint_damaged(reader, "molecule " + to_string(pair[0]) + " is in two pairs");
+    }
+  }
+  p.restore_paired_molecules_from_checkpoint(std::move(pairs));
+}
+
+
+// counts are matched by their position in Model.counts, because their names are
+// optional and need not be unique
+void MCell4Converter::restore_checkpoint_count_totals(const CheckpointStateReader& reader) {
+  const CheckpointState& state = reader.get_state();
+
+  if (state.counts.size() != model->counts.size()) {
+    checkpoint_mismatch(reader, "it has " + to_string(state.counts.size()) +
+        " counts and the model has " + to_string(model->counts.size()));
+  }
+  for (size_t i = 0; i < state.counts.size(); i++) {
+    const CheckpointCount& cc = state.counts[i];
+    const std::shared_ptr<API::Count>& count = model->counts[i];
+    if (cc.name != count->name || cc.file_name != count->file_name) {
+      checkpoint_mismatch(reader, "its count " + to_string(i) + " is " + cc.name + " with file " +
+          cc.file_name + " and the model's is " + count->name + " with file " + count->file_name);
+    }
+    if (!cc.has_reaction_total) {
+      continue;
+    }
+    MolOrRxnCountItemVector& items = count->count_event->mol_rxn_count_items;
+    if (items.size() != 1 || items[0].terms.size() != 1 || !items[0].terms[0].is_rxn_count()) {
+      checkpoint_mismatch(reader, "its count " + cc.name + " counts a single reaction and the model's does not");
+    }
+    // compute_counts adds it before the count's multiplier
+    items[0].terms[0].initial_reactions_count = cc.reaction_total;
   }
 }
 

@@ -511,3 +511,18 @@ Model:
       doc: |
          Sets custom directory where the checkpoint will be stored. 
          The default is 'checkpoints/seed_<SEED>/it_<ITERATION>'. 
+
+  - name: load_checkpoint
+    doc: |
+       Loads the state saved in a checkpoint into this model, so that the next initialize()
+       resumes the simulation from it. The model is built from the checkpoint's own files,
+       which hold the definitions in force at the save, as the checkpoint's model.py does.
+       The checkpoint supplies the molecules, the random number generator state, iteration
+       and time, and reaction-count totals.
+       It sets config.initial_iteration and config.initial_time to the checkpoint's iteration
+       and time.
+       Must be called after all model components were added and before initialize().
+    params:
+    - name: dir
+      type: str
+      doc: Checkpoint directory, e.g. 'checkpoints/seed_00001/it_06000'.

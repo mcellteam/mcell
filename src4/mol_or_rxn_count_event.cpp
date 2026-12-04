@@ -604,7 +604,7 @@ void MolOrRxnCountEvent::compute_rxn_count_item(
 }
 
 
-void MolOrRxnCountEvent::compute_counts(CountValueVector& count_values) {
+void MolOrRxnCountEvent::compute_counts(CountValueVector& count_values, const bool apply_multiplier) {
 
   // go through all molecules and count them
   PartitionVector& partitions = world->get_partitions();
@@ -696,10 +696,12 @@ void MolOrRxnCountEvent::compute_counts(CountValueVector& count_values) {
     }
   } // for partition
 
-  for (uint i = 0; i < mol_rxn_count_items.size(); i++) {
-    // multiply the results by a constant
-    // (value is different from 1 when the count expression in MDL had a top level multiplication)
-    count_values[i].value *= mol_rxn_count_items[i].multiplier;
+  if (apply_multiplier) {
+    for (uint i = 0; i < mol_rxn_count_items.size(); i++) {
+      // multiply the results by a constant
+      // (value is different from 1 when the count expression in MDL had a top level multiplication)
+      count_values[i].value *= mol_rxn_count_items[i].multiplier;
+    }
   }
 }
 
@@ -720,6 +722,16 @@ double MolOrRxnCountEvent::get_single_count_value() {
   CountValueVector count_values;
 
   compute_counts(count_values);
+  assert(count_values.size() == 1);
+
+  return count_values[0].value;
+}
+
+
+double MolOrRxnCountEvent::get_single_count_value_without_multiplier() {
+  CountValueVector count_values;
+
+  compute_counts(count_values, false);
   assert(count_values.size() == 1);
 
   return count_values[0].value;

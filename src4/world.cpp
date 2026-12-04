@@ -155,12 +155,22 @@ void World::init_counted_volumes() {
 }
 
 
+// the first time of a periodic event such as the molecule order shuffle or a
+// cleanup; start_time and periodicity are whole numbers of iterations
 static double get_event_start_time(const double start_time, const double periodicity) {
   if (periodicity == 0) {
     return 0;
   }
-  else {
+  else if (start_time == 0) {
+    // a run from the start has its first one after one period
     return floor_to_multiple_f(start_time + periodicity, periodicity);
+  }
+  else {
+    // a run resumed from a checkpoint has one at its start time when that is
+    // a multiple of the period: the run that saved the checkpoint saved it at
+    // the start of that iteration, before this event ran
+    assert(periodicity == floor_to_multiple_f(periodicity, 1));
+    return floor_to_multiple_f(start_time + periodicity - 1, periodicity);
   }
 }
 

@@ -29,6 +29,7 @@
 namespace MCell {
 
 class World;
+class CheckpointStateReader;
 
 namespace API {
 
@@ -116,6 +117,14 @@ public:
       const bool continue_simulation = false,
       const std::string& custom_dir = STR_UNSET) override;
 
+  void load_checkpoint(const std::string& dir) override;
+
+  // the state file of the checkpoint that load_checkpoint loaded, until
+  // initialize() restores it; null otherwise
+  std::shared_ptr<CheckpointStateReader> get_checkpoint_state() {
+    return checkpoint_state;
+  }
+
   // overrides from derived classes Subsystem, Instantiation, and Observables
   void add_species(std::shared_ptr<Species> s) override;
   void add_reaction_rule(std::shared_ptr<ReactionRule> r) override;
@@ -186,6 +195,10 @@ private:
 
   volatile bool initialized;
   World* world;
+
+  // see get_checkpoint_state
+  std::shared_ptr<CheckpointStateReader> checkpoint_state;
+  bool checkpoint_loaded = false;
 
   Callbacks callbacks;
 

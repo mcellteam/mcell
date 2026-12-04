@@ -1020,6 +1020,10 @@ public:
     return counted_volumes_vector[counted_volume_index];
   }
 
+  const std::vector<CountedVolume>& get_counted_volumes() const {
+    return counted_volumes_vector;
+  }
+
   void inc_rxn_in_volume_occured_count(
       const BNG::rxn_rule_id_t rxn_id, const counted_volume_index_t counted_volume_index) {
     assert(rxn_id != BNG::RXN_RULE_ID_INVALID);
@@ -1092,6 +1096,42 @@ public:
   molecule_id_t get_paired_molecule(const molecule_id_t id) const;
   std::map<molecule_id_t, molecule_id_t> get_paired_molecules() const {
     return paired_molecules;
+  }
+
+  // ------------ used by MCell4Converter to resume a checkpoint ------------
+
+  // appends a molecule that was defunct when the checkpoint was saved: the order
+  // in which molecules are simulated may still contain it until the next
+  // defragmentation, so it is kept as it was; its ID must not be used yet
+  void add_defunct_molecule_from_checkpoint(const Molecule& m) {
+    release_assert(m.is_defunct() && m.id != MOLECULE_ID_INVALID);
+    if (m.id >= molecule_id_to_index_mapping.size()) {
+      molecule_id_to_index_mapping.resize(m.id + 1, MOLECULE_INDEX_INVALID);
+    }
+    release_assert(molecule_id_to_index_mapping[m.id] == MOLECULE_INDEX_INVALID &&
+        "Molecule IDs must be unique");
+    molecule_id_to_index_mapping[m.id] = molecules.size();
+    molecules.push_back(m);
+    if (m.id >= next_molecule_id) {
+      next_molecule_id = m.id + 1;
+    }
+  }
+
+  // after all molecules were added: sets the ID of the next new molecule and the
+  // order in which molecules are simulated to the saved ones
+  void restore_molecule_order_from_checkpoint(
+      const molecule_id_t next_id, const std::vector<molecule_id_t>& order) {
+    release_assert(next_id >= next_molecule_id);
+    // a new molecule gets its index in the mapping by appending, see add_molecule
+    molecule_id_to_index_mapping.resize(next_id, MOLECULE_INDEX_INVALID);
+    next_molecule_id = next_id;
+    schedulable_molecule_ids = order;
+  }
+
+  // sets the pairs of surface molecules to the saved ones, see pair_molecules
+  void restore_paired_molecules_from_checkpoint(std::map<molecule_id_t, molecule_id_t>&& pairs) {
+    release_assert(paired_molecules.empty());
+    paired_molecules = std::move(pairs);
   }
 
   // --- diverse exports and dumps ---
