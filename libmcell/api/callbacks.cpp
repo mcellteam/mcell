@@ -13,6 +13,7 @@
 
 #include "api/model.h"
 #include "api/geometry_object.h"
+#include "api/checkpoint_info.h"
 
 #include "world.h"
 #include "molecule.h"
@@ -182,6 +183,50 @@ bool Callbacks::do_rxn_callback(std::shared_ptr<ReactionInfo> info) {
   py::object res = specific_callback.callback_function(info, specific_callback.context);
   bool cancel_reaction = (res.ptr() != nullptr) && (PyObject_IsTrue(res.ptr()) == 1);
   return cancel_reaction;
+}
+
+
+void Callbacks::register_checkpoint_callback(
+    const checkpoint_callback_function_t func,
+    py::object context
+) {
+  checkpoint_callbacks.push_back(CheckpointCallbackInfo{func, context});
+}
+
+
+void Callbacks::do_checkpoint_callbacks(std::shared_ptr<CheckpointInfo> info) {
+  // the list, the copies of its functions and contexts, and the calls need the GIL
+  py::gil_scoped_acquire acquire;
+
+  if (checkpoint_callbacks.empty()) {
+    return;
+  }
+
+  // none of them can save a checkpoint (Model::save_checkpoint, run_iterations and
+  // end_simulation refuse), so they never run nested
+  assert(!running_checkpoint_callbacks.running);
+
+  // a function that one of them registers is called from the next folder saved on,
+  // not for this one: the list may grow while they run
+  const std::vector<CheckpointCallbackInfo> callbacks_to_call = checkpoint_callbacks;
+
+  // declared after the copy, so the state is cleared before the copy is destroyed,
+  // and while the GIL is held, also when a function raises
+  struct RunningState {
+    RunningState(RunningCheckpointCallbacks& state_, const uint64_t iteration) : state(state_) {
+      state.running = true;
+      state.thread = std::this_thread::get_id();
+      state.iteration = iteration;
+    }
+    ~RunningState() {
+      state.running = false;
+    }
+    RunningCheckpointCallbacks& state;
+  } running_state(running_checkpoint_callbacks, info->iteration);
+
+  for (const CheckpointCallbackInfo& c: callbacks_to_call) {
+    c.callback_function(info, c.context);
+  }
 }
 
 } /* namespace API */

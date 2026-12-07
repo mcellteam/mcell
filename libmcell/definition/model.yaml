@@ -381,6 +381,47 @@ Model:
       doc: The callback function will be called whenever this reaction rule is applied.
       internal: maybe also add filtering by species
   
+  - name: register_checkpoint_callback
+    doc: |
+       Registers a function that is called at every checkpoint save, whatever
+       asked for it\: Model.save_checkpoint, Model.schedule_checkpoint, or the
+       signals SIGUSR1, SIGUSR2 and SIGALRM. The function saves what MCell does
+       not save itself, such as the state of a coupled simulator or the context
+       objects of other callbacks, as its own files in the checkpoint.
+       It is called once for each folder saved, after MCell has written its files
+       into the temporary folder .tmp_<name> (see Model.save_checkpoint) and
+       before the folder gets its name, so its files become part of the same
+       complete checkpoint. Several functions are called in the order they were
+       registered. Unlike the other callbacks, it may be registered before or
+       after Model.initialize(). Checkpoints do not save registered functions; a
+       resumed simulation must register them again.
+       If the function raises an error, the checkpoint is not saved, and a warning
+       says so\: its files stay in .tmp_<name>, which a resume ignores and the next
+       save into the same folder deletes. The error is raised by
+       Model.run_iterations, Model.save_checkpoint or Model.end_simulation,
+       whichever was saving, as other errors of a save are (see
+       Model.schedule_checkpoint).
+       While the function runs, Model.run_iterations and Model.end_simulation
+       raise RuntimeError. Called from the function, Model.save_checkpoint raises
+       RuntimeError too, and so does Model.schedule_checkpoint for the
+       checkpoint's own iteration; called from another thread,
+       Model.save_checkpoint saves at the start of the next iteration, as while
+       Model.run_iterations runs. Changes that the function makes to the model
+       are not part of this checkpoint.
+    examples: tests/pymcell4_positive/2730_checkpoint_callback_triggers/model.py
+    params:
+    - name: function
+      type: std::function<void(std::shared_ptr<CheckpointInfo>, py::object)>
+      doc: |
+         The function to call, with two arguments, a CheckpointInfo and
+         the context. It may write its own files and folders into
+         CheckpointInfo.dir, and must close them before it returns. It must not
+         change the files that MCell wrote there.
+
+    - name: context
+      type: py::object
+      doc: Context passed to the function, which can store information in it.
+
   # --- other ---
   
   - name: load_bngl

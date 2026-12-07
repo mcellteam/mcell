@@ -13,6 +13,8 @@
 #define LIBMCELL_API_CALLBACKS_H_
 
 #include <functional>
+#include <thread>
+#include <vector>
 
 #ifdef _WIN64
 // fix for _hypot compilation issue
@@ -35,6 +37,7 @@ namespace API {
 class Model;
 class MolWallHitInfo;
 class ReactionInfo;
+class CheckpointInfo;
 
 typedef std::function<void(std::shared_ptr<API::MolWallHitInfo>, py::object)>
   mol_wall_hit_callback_function_t;
@@ -45,6 +48,9 @@ typedef std::function<void(std::shared_ptr<API::MolWallHitInfo>, py::object)>
 // returned object's truthiness instead (None/False/no-return => don't cancel).
 typedef std::function<py::object(std::shared_ptr<API::ReactionInfo>, py::object)>
   rxn_callback_function_t;
+
+typedef std::function<void(std::shared_ptr<API::CheckpointInfo>, py::object)>
+  checkpoint_callback_function_t;
 
 
 struct RxnCallbackInfo {
@@ -90,6 +96,12 @@ struct MolWallHitCallbackInfo {
   py::object context;
   geometry_object_id_t geometry_object_id; // GEOMETRY_OBJECT_ID_INVALID - any object may be hit
   species_id_t species_id; // SPECIES_ID_INVALID - any species may be hit
+};
+
+
+struct CheckpointCallbackInfo {
+  checkpoint_callback_function_t callback_function;
+  py::object context;
 };
 
 
@@ -168,7 +180,44 @@ public:
     return res;
   }
 
+  // -------------------- checkpoint callbacks --------------------
+  // see Model.register_checkpoint_callback; called with the GIL held, also before
+  // Model.initialize()
+  void register_checkpoint_callback(const checkpoint_callback_function_t func, py::object context);
+
+  // calls the functions registered with Model.register_checkpoint_callback for a
+  // checkpoint that MCell has written into the temporary folder info->dir; takes
+  // the GIL, which the thread may hold already (Model.save_checkpoint between calls
+  // of Model.run_iterations, Model.end_simulation)
+  void do_checkpoint_callbacks(std::shared_ptr<CheckpointInfo> info);
+
+  // while do_checkpoint_callbacks calls the functions: whether they run, whether
+  // they run on the current thread, and the iteration of their checkpoint; called
+  // with the GIL held, as do_checkpoint_callbacks sets and clears them
+  bool is_checkpoint_callback_running() const {
+    return running_checkpoint_callbacks.running;
+  }
+
+  bool is_checkpoint_callback_running_on_this_thread() const {
+    return running_checkpoint_callbacks.running &&
+        running_checkpoint_callbacks.thread == std::this_thread::get_id();
+  }
+
+  uint64_t get_running_checkpoint_callback_iteration() const {
+    return running_checkpoint_callbacks.iteration;
+  }
+
 private:
+  // read and changed with the GIL held
+  std::vector<CheckpointCallbackInfo> checkpoint_callbacks;
+
+  // see is_checkpoint_callback_running
+  struct RunningCheckpointCallbacks {
+    bool running = false;
+    std::thread::id thread;
+    uint64_t iteration = 0;
+  } running_checkpoint_callbacks;
+
 
   std::map<BNG::rxn_rule_id_t, RxnCallbackInfo> rxn_callbacks;
 

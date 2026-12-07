@@ -15,6 +15,7 @@
 
 namespace py = nanobind;
 
+#include "generated/gen_constants.h"
 #include "api/base_chkpt_mol.h"
 #include "api/complex.h"
 #include "api/component.h"
@@ -38,6 +39,8 @@ namespace API {
 
 void gen_vectors_bind(py::module_& m){
   py::bind_vector<std::vector<std::shared_ptr<MCell::API::BaseChkptMol>>>(m,"VectorBaseChkptMol");
+
+  py::bind_vector<std::vector<MCell::API::CheckpointTrigger>>(m,"VectorCheckpointTrigger");
 
   py::bind_vector<std::vector<std::shared_ptr<MCell::API::Complex>>>(m,"VectorComplex");
 

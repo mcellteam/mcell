@@ -50,6 +50,7 @@
 
 #include "generated/gen_wall_wall_hit_info.h"
 #include "generated/gen_reaction_info.h"
+#include "generated/gen_checkpoint_info.h"
 
 #include "generated/gen_chkpt_vol_mol.h"
 #include "generated/gen_chkpt_surf_mol.h"
@@ -226,6 +227,7 @@ NB_MODULE(mcell, m) {
 
   define_pybinding_MolWallHitInfo(m);
   define_pybinding_ReactionInfo(m);
+  define_pybinding_CheckpointInfo(m);
 
   define_pybinding_BaseChkptMol(m);
   define_pybinding_ChkptVolMol(m);

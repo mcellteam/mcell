@@ -8,6 +8,8 @@ FLT_MAX = 3.40282346638528859812e+38 # do not use this constant in your code
 # "forward" declarations to make the type hints valid
 class BaseChkptMol():
     pass
+class CheckpointInfo():
+    pass
 class ChkptSurfMol():
     pass
 class ChkptVolMol():
@@ -173,6 +175,13 @@ class BNGSimulationMethod(Enum):
     PLA = 3
     NF = 4
 
+class CheckpointTrigger(Enum):
+    SAVE_CHECKPOINT = 0
+    SCHEDULE_CHECKPOINT = 1
+    SIGUSR1 = 2
+    SIGUSR2 = 3
+    SIGALRM = 4
+
 class CountOutputFormat(Enum):
     UNSET = 0
     AUTOMATIC_FROM_EXTENSION = 1
@@ -219,6 +228,22 @@ class BaseChkptMol():
         self.birthday = birthday
         self.flags = flags
         self.unimol_rxn_time = unimol_rxn_time
+
+
+class CheckpointInfo():
+    def __init__(
+            self,
+            dir : str,
+            iteration : int,
+            time : float,
+            continue_simulation : bool,
+            triggers : List[CheckpointTrigger]
+        ):
+        self.dir = dir
+        self.iteration = iteration
+        self.time = time
+        self.continue_simulation = continue_simulation
+        self.triggers = triggers
 
 
 class ChkptSurfMol():
@@ -866,6 +891,13 @@ class Model():
             function : Callable, # std::function<py::object(std::shared_ptr<ReactionInfo>, py::object)>,
             context : Any, # py::object,
             reaction_rule : ReactionRule
+        ) -> None:
+        pass
+
+    def register_checkpoint_callback(
+            self,
+            function : Callable, # std::function<void(std::shared_ptr<CheckpointInfo>, py::object)>,
+            context : Any, # py::object
         ) -> None:
         pass
 

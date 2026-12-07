@@ -264,6 +264,27 @@ static inline std::ostream& operator << (std::ostream& out, const BNGSimulationM
 };
 
 
+enum class CheckpointTrigger {
+  SAVE_CHECKPOINT = 0,
+  SCHEDULE_CHECKPOINT = 1,
+  SIGUSR1_ = 2,
+  SIGUSR2_ = 3,
+  SIGALRM_ = 4
+};
+
+
+static inline std::ostream& operator << (std::ostream& out, const CheckpointTrigger v) {
+  switch (v) {
+    case CheckpointTrigger::SAVE_CHECKPOINT: out << "m.CheckpointTrigger.SAVE_CHECKPOINT"; break;
+    case CheckpointTrigger::SCHEDULE_CHECKPOINT: out << "m.CheckpointTrigger.SCHEDULE_CHECKPOINT"; break;
+    case CheckpointTrigger::SIGUSR1_: out << "m.CheckpointTrigger.SIGUSR1"; break;
+    case CheckpointTrigger::SIGUSR2_: out << "m.CheckpointTrigger.SIGUSR2"; break;
+    case CheckpointTrigger::SIGALRM_: out << "m.CheckpointTrigger.SIGALRM"; break;
+  }
+  return out;
+};
+
+
 enum class CountOutputFormat {
   UNSET = 0,
   AUTOMATIC_FROM_EXTENSION = 1,

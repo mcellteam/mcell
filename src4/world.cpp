@@ -223,20 +223,26 @@ void World::check_checkpointing_signal() {
   }
 
   bool continue_simulation = false;
+  // set below for each signal; the C++ names of their values end with '_',
+  // because SIGUSR1 and the others are macros
+  API::CheckpointTrigger trigger = API::CheckpointTrigger::SIGALRM_;
 
   // printout for each model instance
 #ifndef _WIN32
   if (signaled_checkpoint_signo == SIGUSR1) {
     cout << "User signal SIGUSR1 detected, scheduling a checkpoint and continuing simulation.\n";
     continue_simulation = true;
+    trigger = API::CheckpointTrigger::SIGUSR1_;
   }
   else if (signaled_checkpoint_signo == SIGUSR2) {
     cout << "User signal SIGUSR2 detected, scheduling a checkpoint and terminating simulation afterwards.\n";
     continue_simulation = false;
+    trigger = API::CheckpointTrigger::SIGUSR2_;
   }
   else
 #endif
   if (signaled_checkpoint_signo == SIGALRM) {
+    trigger = API::CheckpointTrigger::SIGALRM_;
     cout << "Signal SIGALRM detected - periodic or time limit elapsed, scheduling a checkpoint ";
     if (config.continue_after_sigalrm) {
       cout << "and continuing simulation.\n";
@@ -257,6 +263,7 @@ void World::check_checkpointing_signal() {
   ctx.model = signaled_checkpoint_model;
   ctx.dir_prefix = config.get_default_checkpoint_dir_prefix();
   ctx.append_it_to_dir = true;
+  ctx.trigger = trigger;
 
   schedule_checkpoint_event(0, continue_simulation, ctx);
 

@@ -14,11 +14,16 @@
 
 #include "defines.h"
 #include <string>
+#include <vector>
 
 namespace MCell {
 namespace API {
 
 class Model;
+
+// generated/gen_constants.h; this declaration keeps the header light (src4/world.h
+// includes it), its underlying type is int as there
+enum class CheckpointTrigger;
 
 const int SIGNO_NOT_SIGNALED = -1;
 
@@ -35,6 +40,9 @@ struct CheckpointSaveEventContext {
   // NAME_SCHEDULE_CHECKPOINT, named when the save refuses its custom_dir; null
   // for a signal
   const char* method_name = nullptr;
+  // what made the request, see CheckpointInfo.triggers; each creator of a context
+  // sets it (create_checkpoint_save_event_context, World::check_checkpointing_signal)
+  CheckpointTrigger trigger{};
 };
 
 // refuses a custom_dir that a save must not replace: a folder that exists and is
@@ -45,9 +53,13 @@ void check_checkpoint_custom_dir(const std::string& custom_dir, const char* meth
 // saves a checkpoint of the current iteration into dir, whose count files were
 // written and synced by World::flush_and_sync_buffers: checks a custom_dir again
 // (custom_dir_method_name is the method that asked for it, null for the default
-// folder), writes the files under a temporary name (save_checkpoint_folder),
-// and prints the line "Saved checkpoint ..." when the folder has its name
-void save_checkpoint_into(Model* model, const std::string& dir, const char* custom_dir_method_name);
+// folder), writes the files under a temporary name (save_checkpoint_folder), calls
+// the functions registered with Model.register_checkpoint_callback with triggers
+// and continue_simulation for their CheckpointInfo, and prints the line
+// "Saved checkpoint ..." when the folder has its name
+void save_checkpoint_into(
+    Model* model, const std::string& dir, const char* custom_dir_method_name,
+    const std::vector<CheckpointTrigger>& triggers, const bool continue_simulation);
 
 // may be called only once
 void set_checkpoint_signals(Model* model);

@@ -166,6 +166,18 @@ void define_pybinding_enums(py::module_& m) {
   m.attr("SSA") = BNGSimulationMethod::SSA;
   m.attr("PLA") = BNGSimulationMethod::PLA;
   m.attr("NF") = BNGSimulationMethod::NF;
+  py::enum_<CheckpointTrigger>(m, "CheckpointTrigger", py::is_arithmetic(), "What asked for a checkpoint, see CheckpointInfo.triggers.\n- SAVE_CHECKPOINT: Model.save_checkpoint.\n- SCHEDULE_CHECKPOINT: Model.schedule_checkpoint. The requests not saved yet that a checkpoint's model.py makes\nagain on a resume are such calls too.\n\n- SIGUSR1: the signal SIGUSR1, which saves and continues.\n- SIGUSR2: the signal SIGUSR2, which saves and stops.\n- SIGALRM: the signal SIGALRM, which saves and stops, or continues when config.continue_after_sigalrm\nis True.\n\n")
+    .value("SAVE_CHECKPOINT", CheckpointTrigger::SAVE_CHECKPOINT)
+    .value("SCHEDULE_CHECKPOINT", CheckpointTrigger::SCHEDULE_CHECKPOINT)
+    .value("SIGUSR1", CheckpointTrigger::SIGUSR1_)
+    .value("SIGUSR2", CheckpointTrigger::SIGUSR2_)
+    .value("SIGALRM", CheckpointTrigger::SIGALRM_)
+  ;
+  m.attr("SAVE_CHECKPOINT") = CheckpointTrigger::SAVE_CHECKPOINT;
+  m.attr("SCHEDULE_CHECKPOINT") = CheckpointTrigger::SCHEDULE_CHECKPOINT;
+  m.attr("SIGUSR1") = CheckpointTrigger::SIGUSR1_;
+  m.attr("SIGUSR2") = CheckpointTrigger::SIGUSR2_;
+  m.attr("SIGALRM") = CheckpointTrigger::SIGALRM_;
   py::enum_<CountOutputFormat>(m, "CountOutputFormat", py::is_arithmetic(), "- UNSET: Invalid value.\n- AUTOMATIC_FROM_EXTENSION: Output format is determined fom extension - .dat selects DAT file format \nand .gdat selects GDAT file format. \n\n- DAT: A two-column file with columns time and observable value is created. \nEach count must have its own unique file name.\n\n- GDAT: A multi-column file with time and observable values is created.\nThe first line of the file is a header that starts with a comment \ncharacter followed by time and then by the observable names. \nThe order of observables is given by the order in which they were added \nto the model.\nCan specify the same output file name for multiple observables.  \n\n \n")
     .value("UNSET", CountOutputFormat::UNSET)
     .value("AUTOMATIC_FROM_EXTENSION", CountOutputFormat::AUTOMATIC_FROM_EXTENSION)

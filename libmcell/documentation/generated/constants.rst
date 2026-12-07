@@ -194,6 +194,30 @@ BNGSimulationMethod
 * | **PLA** = 3
 * | **NF** = 4
 
+CheckpointTrigger
+=================
+
+
+  | What asked for a checkpoint, see CheckpointInfo.triggers.
+
+* | **SAVE_CHECKPOINT** = 0
+  | Model.save_checkpoint.
+
+* | **SCHEDULE_CHECKPOINT** = 1
+  | Model.schedule_checkpoint. The requests not saved yet that a checkpoint's model.py makes
+  | again on a resume are such calls too.
+
+* | **SIGUSR1** = 2
+  | the signal SIGUSR1, which saves and continues.
+
+* | **SIGUSR2** = 3
+  | the signal SIGUSR2, which saves and stops.
+
+* | **SIGALRM** = 4
+  | the signal SIGALRM, which saves and stops, or continues when config.continue_after_sigalrm
+  | is True.
+
+
 CountOutputFormat
 =================
 

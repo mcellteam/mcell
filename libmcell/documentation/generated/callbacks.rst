@@ -3,6 +3,68 @@
 *********
 Callbacks
 *********
+CheckpointInfo
+==============
+
+Data passed to a function registered with
+Model.register_checkpoint_callback, about the checkpoint being saved.
+
+Example: `2730_checkpoint_callback_triggers/model.py <https://github.com/mcellteam/mcell_tests/blob/master/tests/pymcell4_positive/2730_checkpoint_callback_triggers/model.py>`_ 
+
+Attributes:
+***********
+.. _CheckpointInfo__dir:
+
+dir: str
+--------
+
+  | The folder being saved\: the temporary folder .tmp_<name> next
+  | to the checkpoint's folder, for example checkpoints/seed_00001/.tmp_it_20
+  | for checkpoints/seed_00001/it_20. It gets the checkpoint's name after all
+  | functions have returned, so the path is valid only while the function runs.
+
+
+.. _CheckpointInfo__iteration:
+
+iteration: int
+--------------
+
+  | The checkpoint's iteration N\: the state after iterations
+  | 0 to N - 1. A simulation resumed from the checkpoint starts with iteration N.
+
+
+.. _CheckpointInfo__time:
+
+time: float
+-----------
+
+  | The checkpoint's simulated time in seconds,
+  | iteration \* config.time_step. A simulation resumed from the checkpoint
+  | starts at this time.
+
+
+.. _CheckpointInfo__continue_simulation:
+
+continue_simulation: bool
+-------------------------
+
+  | False when a request for this checkpoint asked
+  | the simulation to stop; the simulation then stops after the checkpoints
+  | of this iteration are saved. When it is True, another checkpoint of the
+  | same iteration can still stop it.
+
+
+.. _CheckpointInfo__triggers:
+
+triggers: List[CheckpointTrigger]
+---------------------------------
+
+  | What asked for this checkpoint, one
+  | entry for each request, in the order the simulation took them up.
+  | Requests for the same folder and iteration are saved together, so there
+  | can be several.
+
+
 MolWallHitInfo
 ==============
 

@@ -509,6 +509,50 @@ register_reaction_callback (function: Callable, # std::function<py::object(std::
   | Example: `1800_vol_rxn_callback/model.py <https://github.com/mcellteam/mcell_tests/blob/master/tests/pymcell4_positive/1800_vol_rxn_callback/model.py>`_ 
 
 
+.. _Model__register_checkpoint_callback:
+
+register_checkpoint_callback (function: Callable, # std::function<void(std::shared_ptr<CheckpointInfo>, py::object)>, context: Any, # py::object)
+-------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+  | Registers a function that is called at every checkpoint save, whatever
+  | asked for it\: Model.save_checkpoint, Model.schedule_checkpoint, or the
+  | signals SIGUSR1, SIGUSR2 and SIGALRM. The function saves what MCell does
+  | not save itself, such as the state of a coupled simulator or the context
+  | objects of other callbacks, as its own files in the checkpoint.
+  | It is called once for each folder saved, after MCell has written its files
+  | into the temporary folder .tmp_<name> (see Model.save_checkpoint) and
+  | before the folder gets its name, so its files become part of the same
+  | complete checkpoint. Several functions are called in the order they were
+  | registered. Unlike the other callbacks, it may be registered before or
+  | after Model.initialize(). Checkpoints do not save registered functions; a
+  | resumed simulation must register them again.
+  | If the function raises an error, the checkpoint is not saved, and a warning
+  | says so\: its files stay in .tmp_<name>, which a resume ignores and the next
+  | save into the same folder deletes. The error is raised by
+  | Model.run_iterations, Model.save_checkpoint or Model.end_simulation,
+  | whichever was saving, as other errors of a save are (see
+  | Model.schedule_checkpoint).
+  | While the function runs, Model.run_iterations and Model.end_simulation
+  | raise RuntimeError. Called from the function, Model.save_checkpoint raises
+  | RuntimeError too, and so does Model.schedule_checkpoint for the
+  | checkpoint's own iteration; called from another thread,
+  | Model.save_checkpoint saves at the start of the next iteration, as while
+  | Model.run_iterations runs. Changes that the function makes to the model
+  | are not part of this checkpoint.
+
+* | function: Callable, # std::function<void(std::shared_ptr<CheckpointInfo>, py::object)>
+  | The function to call, with two arguments, a CheckpointInfo and
+  | the context. It may write its own files and folders into
+  | CheckpointInfo.dir, and must close them before it returns. It must not
+  | change the files that MCell wrote there.
+
+* | context: Any, # py::object
+  | Context passed to the function, which can store information in it.
+
+  | Example: `2730_checkpoint_callback_triggers/model.py <https://github.com/mcellteam/mcell_tests/blob/master/tests/pymcell4_positive/2730_checkpoint_callback_triggers/model.py>`_ 
+
+
 .. _Model__load_bngl:
 
 load_bngl (file_name: str, observables_path_or_file: str=None, default_release_region: Region=None, parameter_overrides: Dict[str, float]=None, observables_output_format: CountOutputFormat=CountOutputFormat.AUTOMATIC_FROM_EXTENSION)

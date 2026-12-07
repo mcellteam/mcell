@@ -95,6 +95,7 @@ set(SOURCE_FILES
     
     generated/gen_mol_wall_hit_info.cpp
     generated/gen_reaction_info.cpp
+    generated/gen_checkpoint_info.cpp
     
     generated/gen_base_chkpt_mol.cpp
     generated/gen_chkpt_vol_mol.cpp

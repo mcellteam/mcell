@@ -13,6 +13,7 @@
 #define API_GEN_MODEL_H
 
 #include "api/api_common.h"
+#include "api/checkpoint_info.h"
 #include "api/api_config.h"
 #include "api/mol_wall_hit_info.h"
 #include "api/notifications.h"
@@ -28,6 +29,7 @@ namespace API {
 
 class Model;
 class BaseChkptMol;
+class CheckpointInfo;
 class Color;
 class Complex;
 class Config;
@@ -125,6 +127,7 @@ public:
   virtual std::map<uint, uint> get_paired_molecules() = 0;
   virtual void register_mol_wall_hit_callback(const std::function<void(std::shared_ptr<MolWallHitInfo>, py::object)> function, py::object context, std::shared_ptr<GeometryObject> object = nullptr, std::shared_ptr<Species> species = nullptr) = 0;
   virtual void register_reaction_callback(const std::function<py::object(std::shared_ptr<ReactionInfo>, py::object)> function, py::object context, std::shared_ptr<ReactionRule> reaction_rule) = 0;
+  virtual void register_checkpoint_callback(const std::function<void(std::shared_ptr<CheckpointInfo>, py::object)> function, py::object context) = 0;
   virtual void load_bngl(const std::string& file_name, const std::string& observables_path_or_file = STR_UNSET, std::shared_ptr<Region> default_release_region = nullptr, const std::map<std::string, double>& parameter_overrides = std::map<std::string, double>(), const CountOutputFormat observables_output_format = CountOutputFormat::AUTOMATIC_FROM_EXTENSION) = 0;
   virtual void export_to_bngl(const std::string& file_name, const BNGSimulationMethod simulation_method = BNGSimulationMethod::ODE) = 0;
   virtual void save_checkpoint(const std::string& custom_dir = STR_UNSET) = 0;

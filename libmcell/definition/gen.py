@@ -37,9 +37,15 @@ g_esft_classes = set()
 
 # ------------------------
 
+# the C++ name of a method or an enum value whose name cannot be a C++ identifier:
+# a C++ keyword, or a macro of a system header that MCell includes, such as the
+# signal numbers of <signal.h> (values of the enum CheckpointTrigger); Python
+# keeps the name
+CPP_RESERVED_IDS = {'union', 'SIGUSR1', 'SIGUSR2', 'SIGALRM'}
+
 def rename_cpp_reserved_id(name):
-    if (name == 'union'):
-        return 'union_'
+    if name in CPP_RESERVED_IDS:
+        return name + '_'
     else:
         return name
 
@@ -270,7 +276,11 @@ def get_default_or_unset_value(attr):
         if default_value != UNSET_VALUE and default_value != EMPTY_ARRAY:
             res = str(default_value)
             # might need to convert enum.value into enum::value
-            if not is_base_yaml_type(t):
+            if t in g_enums:
+                # with the C++ name of the value
+                parts = res.split('.')
+                res = '::'.join(parts[:-1] + [rename_cpp_reserved_id(parts[-1])])
+            elif not is_base_yaml_type(t):
                 res = res.replace('.', '::')
             elif t == YAML_TYPE_BOOL:
                 res = get_cpp_bool_string(res)
@@ -1736,7 +1746,7 @@ def write_enum_def(f, enum_def):
         assert KEY_NAME in v
         assert KEY_VALUE in v
         assert type(v[KEY_VALUE]) == int  
-        f.write('  ' + v[KEY_NAME] + ' = ' + str(v[KEY_VALUE]))
+        f.write('  ' + rename_cpp_reserved_id(v[KEY_NAME]) + ' = ' + str(v[KEY_VALUE]))
         if i + 1 != num:
             f.write(',')
         f.write('\n')    
@@ -1751,7 +1761,7 @@ def write_enum_def(f, enum_def):
         #f.write('    case ' + name + '::' + v[KEY_NAME] + ': out << "' + name + '.' + v[KEY_NAME] + ' (' + str(v[KEY_VALUE]) + ')"; break;\n')
         
         # dumping as Python code  
-        f.write('    case ' + name + '::' + v[KEY_NAME] + ': out << "' + M_DOT + name + '.' + v[KEY_NAME] + '"; break;\n')
+        f.write('    case ' + name + '::' + rename_cpp_reserved_id(v[KEY_NAME]) + ': out << "' + M_DOT + name + '.' + v[KEY_NAME] + '"; break;\n')
         
     f.write('  }\n')
     f.write('  return out;\n')
@@ -1841,14 +1851,14 @@ def write_enum_binding(f, enum_def):
     for i in range(num):
         v = values[i]
         assert KEY_NAME in v
-        f.write('    .value("' + v[KEY_NAME] + '", ' + name + '::' + v[KEY_NAME] + ')\n')
+        f.write('    .value("' + v[KEY_NAME] + '", ' + name + '::' + rename_cpp_reserved_id(v[KEY_NAME]) + ')\n')
 
     # nanobind has no .export_values(); terminate the enum chain, then export each
     # enumerator into the module scope manually (replicates pybind11 export_values()).
     f.write('  ;\n')
     for i in range(num):
         v = values[i]
-        f.write('  m.attr("' + v[KEY_NAME] + '") = ' + name + '::' + v[KEY_NAME] + ';\n')
+        f.write('  m.attr("' + v[KEY_NAME] + '") = ' + name + '::' + rename_cpp_reserved_id(v[KEY_NAME]) + ';\n')
         
         
 def generate_constants_implementation(constants_items, enums_items):
@@ -1964,6 +1974,11 @@ def generate_vector_bindings(data_classes):
         for t in sorted_used_types:
             if is_base_yaml_type(t):
                 continue
+            if t in g_enums:
+                # a list of enum values; this declaration makes the enum a complete
+                # type, with int as its underlying type, as gen_constants.h defines it
+                f.write('enum class ' + t + ';\n')
+                continue
             assert is_yaml_ptr_type(t)
             f.write('class ' + t[:-1] + ';\n')
         
@@ -1983,8 +1998,11 @@ def generate_vector_bindings(data_classes):
 
         f.write('namespace py = nanobind;\n\n')
         
+        if any(t in g_enums for t in sorted_used_types):
+            # the enums of lists of enum values
+            f.write('#include "generated/' + GEN_CONSTANTS_H + '"\n')
         for t in sorted_used_types:
-            if is_base_yaml_type(t):
+            if is_base_yaml_type(t) or t in g_enums:
                 continue
             assert is_yaml_ptr_type(t)
             f.write('#include "' +  get_api_class_file_name_w_dir(t[:-1], EXT_H) + '"\n')

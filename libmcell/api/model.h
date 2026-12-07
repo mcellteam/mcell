@@ -98,6 +98,11 @@ public:
       std::shared_ptr<ReactionRule> reaction_rule
   ) override;
 
+  void register_checkpoint_callback(
+      const std::function<void(std::shared_ptr<CheckpointInfo>, py::object)> function,
+      py::object context
+  ) override;
+
   void load_bngl(
       const std::string& file_name,
       const std::string& observables_path_or_file = "",
@@ -158,6 +163,15 @@ public:
   void error_if_not_initialized(const char* method_name) const {
     if (!initialized) {
       throw RuntimeError(S("Model must be initialized before calling ") + method_name + ".");
+    }
+  }
+
+  // for the methods that run the simulation, which must wait while a checkpoint is
+  // being saved; called with the GIL held, from any thread
+  void error_if_checkpoint_callback_running(const char* method_name) const {
+    if (callbacks.is_checkpoint_callback_running()) {
+      throw RuntimeError(S(NAME_CLASS_MODEL) + "." + method_name + "() cannot be called while a " +
+          "function registered with " + NAME_CLASS_MODEL + "." + NAME_REGISTER_CHECKPOINT_CALLBACK + " runs.");
     }
   }
 

@@ -385,6 +385,8 @@ void Model::warn_about_rate_set_before_resume(
 
 
 uint64_t Model::run_iterations(const double iterations) {
+  error_if_checkpoint_callback_running(NAME_RUN_ITERATIONS);
+
   // see iterations_running; destroyed after 'release', so the flag is cleared
   // when the GIL is held again, also when an exception leaves this method
   struct IterationsRunningFlag {
@@ -405,6 +407,7 @@ uint64_t Model::run_iterations(const double iterations) {
 
 
 void Model::end_simulation(const bool print_final_report) {
+  error_if_checkpoint_callback_running(NAME_END_SIMULATION);
   error_if_not_initialized(NAME_END_SIMULATION);
 
   // the first argument specifies that the last mol/rxn count and viz_output events will be run
@@ -800,6 +803,15 @@ void Model::register_reaction_callback(
 }
 
 
+void Model::register_checkpoint_callback(
+    const std::function<void(std::shared_ptr<CheckpointInfo>, py::object)> function,
+    py::object context
+) {
+  // unlike the other callbacks also before initialize(): it uses no ids
+  callbacks.register_checkpoint_callback(function, context);
+}
+
+
 void Model::load_bngl(
     const std::string& file_name,
     const std::string& observables_path_or_file,
@@ -852,13 +864,16 @@ void Model::export_to_bngl(const std::string& file_name,
 
 
 // for the checkpoint event, saved into custom_dir when set; method_name is the
-// Model method that asks for it
+// Model method that asks for it, and trigger tells it to the functions registered
+// with register_checkpoint_callback
 static CheckpointSaveEventContext create_checkpoint_save_event_context(
-    Model* model, World* world, const std::string& custom_dir, const char* method_name) {
+    Model* model, World* world, const std::string& custom_dir, const char* method_name,
+    const CheckpointTrigger trigger) {
 
   CheckpointSaveEventContext ctx;
   ctx.model = model;
   ctx.method_name = method_name;
+  ctx.trigger = trigger;
 
   if (is_set(custom_dir)) {
     ctx.dir_prefix = custom_dir;
@@ -876,15 +891,22 @@ void Model::save_checkpoint(const std::string& custom_dir) {
   if (!initialized) {
     throw RuntimeError(S("Model must be initialized for ") + NAME_SAVE_CHECKPOINT + ".");
   }
+  if (callbacks.is_checkpoint_callback_running_on_this_thread()) {
+    throw RuntimeError(S(NAME_CLASS_MODEL) + "." + NAME_SAVE_CHECKPOINT + "() cannot be called from " +
+        "a function registered with " + NAME_CLASS_MODEL + "." + NAME_REGISTER_CHECKPOINT_CALLBACK + ".");
+  }
   if (is_set(custom_dir)) {
     check_checkpoint_custom_dir(custom_dir, NAME_SAVE_CHECKPOINT);
   }
 
-  if (iterations_running) {
+  if (iterations_running || callbacks.is_checkpoint_callback_running()) {
     // during an iteration, from a callback or from another thread: the simulation is in
-    // the middle of an iteration, so the checkpoint is saved at the start of the next one
+    // the middle of an iteration, so the checkpoint is saved at the start of the next one;
+    // the same from another thread while a function registered with
+    // register_checkpoint_callback runs, so that a save never runs into another one
     world->schedule_checkpoint_event_at_next_iteration_start(
-        create_checkpoint_save_event_context(this, world, custom_dir, NAME_SAVE_CHECKPOINT));
+        create_checkpoint_save_event_context(
+            this, world, custom_dir, NAME_SAVE_CHECKPOINT, CheckpointTrigger::SAVE_CHECKPOINT));
     return;
   }
 
@@ -902,7 +924,9 @@ void Model::save_checkpoint(const std::string& custom_dir) {
   }
 
   world->flush_and_sync_buffers();
-  save_checkpoint_into(this, dir, is_set(custom_dir) ? NAME_SAVE_CHECKPOINT : nullptr);
+  save_checkpoint_into(
+      this, dir, is_set(custom_dir) ? NAME_SAVE_CHECKPOINT : nullptr,
+      {CheckpointTrigger::SAVE_CHECKPOINT}, true);
 }
 
 
@@ -926,13 +950,23 @@ void Model::schedule_checkpoint(
     throw RuntimeError(S("Method ") + NAME_SCHEDULE_CHECKPOINT + " - cannot schedule checkpoint to the past.");
   }
 
+  // a function that asked again and again for the checkpoints that are being saved
+  // would keep them from ending (another thread's requests join them, see the docs)
+  if (callbacks.is_checkpoint_callback_running_on_this_thread() &&
+      iteration == callbacks.get_running_checkpoint_callback_iteration()) {
+    throw RuntimeError(S(NAME_CLASS_MODEL) + "." + NAME_SCHEDULE_CHECKPOINT + "() cannot ask for iteration " +
+        std::to_string(iteration) + " from a function registered with " + NAME_CLASS_MODEL + "." +
+        NAME_REGISTER_CHECKPOINT_CALLBACK + ", because the checkpoints of iteration " +
+        std::to_string(iteration) + " are being saved. Ask for a later iteration.");
+  }
+
   if (is_set(custom_dir)) {
     check_checkpoint_custom_dir(custom_dir, NAME_SCHEDULE_CHECKPOINT);
   }
 
   // prepare context for callback
-  CheckpointSaveEventContext ctx =
-      create_checkpoint_save_event_context(this, world, custom_dir, NAME_SCHEDULE_CHECKPOINT);
+  CheckpointSaveEventContext ctx = create_checkpoint_save_event_context(
+      this, world, custom_dir, NAME_SCHEDULE_CHECKPOINT, CheckpointTrigger::SCHEDULE_CHECKPOINT);
   ctx.requested_iteration = iteration;
 
   world->schedule_checkpoint_event(iteration, continue_simulation, ctx);

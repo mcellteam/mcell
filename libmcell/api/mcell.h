@@ -57,6 +57,7 @@
 
 #include "api/mol_wall_hit_info.h"
 #include "api/reaction_info.h"
+#include "api/checkpoint_info.h"
 
 #include "api/chkpt_vol_mol.h"
 #include "api/chkpt_surf_mol.h"

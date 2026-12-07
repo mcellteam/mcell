@@ -21,6 +21,7 @@ namespace MCell {
 namespace API {
 
 class BaseChkptMol;
+enum class CheckpointTrigger;
 class Complex;
 class Component;
 class ComponentType;
@@ -42,6 +43,7 @@ class VizOutput;
 } // namespace MCell
 
 NB_MAKE_OPAQUE(std::vector<std::shared_ptr<MCell::API::BaseChkptMol>>)
+NB_MAKE_OPAQUE(std::vector<MCell::API::CheckpointTrigger>)
 NB_MAKE_OPAQUE(std::vector<std::shared_ptr<MCell::API::Complex>>)
 NB_MAKE_OPAQUE(std::vector<std::shared_ptr<MCell::API::Component>>)
 NB_MAKE_OPAQUE(std::vector<std::shared_ptr<MCell::API::ComponentType>>)
