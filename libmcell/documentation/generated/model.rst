@@ -595,7 +595,9 @@ save_checkpoint (custom_dir: str=None)
   | or of the machine leaves the previous or the new checkpoint complete under
   | the name, and the count files with all rows before its iteration. When the
   | folder has its name, the save prints "Saved checkpoint in iteration
-  | <ITERATION> into <folder>".
+  | <ITERATION> into <folder>". If the folder it replaces cannot be deleted
+  | afterwards, a warning says so\: the folder stays as .old_<name>, and the
+  | next save into that folder deletes it first and fails if it still cannot.
 
 * | custom_dir: str = None
   | Sets custom directory where the checkpoint will be stored. 
@@ -642,7 +644,10 @@ schedule_checkpoint (iteration: int=0, continue_simulation: bool=False, custom_d
   | folder asked for more than once is saved once. If any of these requests has
   | continue_simulation=False, the simulation stops after all of them are saved.
   | When requests for the same folder disagree on continue_simulation, a warning
-  | says so.
+  | says so. If saving raises an error, Model.run_iterations raises it at the
+  | start of that iteration, and the requests for that iteration that are not
+  | saved yet are dropped. The simulation can go on with another call of
+  | Model.run_iterations.
   | 
   | Checkpoints asked for at later iterations and not saved yet are written into
   | the saved model.py as schedule_checkpoint calls, so a simulation resumed from
