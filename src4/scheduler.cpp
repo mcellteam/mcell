@@ -369,7 +369,19 @@ EventExecutionInfo Scheduler::handle_next_event() {
   }
 
   event_being_executed = event;
-  event->step();
+  try {
+    event->step();
+  }
+  catch (...) {
+    // the error goes to the caller of Model.run_iterations, which may continue the
+    // simulation; a checkpoint save that raised has ended its requests and its event
+    // group (save_checkpoint_func), so its event is dropped
+    event_being_executed = nullptr;
+    if (event->type_index == EVENT_TYPE_INDEX_CALL_START_ITERATION_CHECKPOINT) {
+      delete event;
+    }
+    throw;
+  }
   event_being_executed = nullptr;
 
   event_type_index_t type_index = event->type_index;

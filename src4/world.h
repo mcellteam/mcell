@@ -65,6 +65,11 @@ public:
 
   void init_simulation(const double start_time);
 
+  // appends "Simulation started" or "Simulation resumed from a checkpoint" to
+  // the run report; Model.initialize() calls it once nothing can refuse the
+  // model, so that a refused resume leaves the report as it was
+  void report_run_start();
+
   // MCell Python mode, init_simulation must be called first
   // returns number of executed iterations
   uint64_t run_n_iterations(
@@ -225,6 +230,11 @@ public:
   }
 
   void flush_buffers();
+
+  // for a checkpoint: writes the rows that the count buffers hold into their
+  // files, and writes each file to the disk; the files of buffers that
+  // end_simulation closed are only written to the disk
+  void flush_and_sync_buffers();
 
   void flush_and_close_buffers();
 

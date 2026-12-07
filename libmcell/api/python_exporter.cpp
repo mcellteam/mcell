@@ -28,6 +28,7 @@
 #include "src4/custom_function_call_event.h"
 #include "src4/mol_or_rxn_count_event.h"
 #include "src4/checkpoint_state.hpp"
+#include "src4/checkpoint_files.hpp"
 
 using namespace std;
 
@@ -395,11 +396,15 @@ void PythonExporter::write_simulation_state() {
   }
 
   // the totals of counts of a single reaction, without their multipliers;
-  // export_observables refused counts of expressions with reaction terms
+  // export_observables refused counts of expressions with reaction terms; and
+  // the sizes of the count files, into which the save wrote their rows
   for (const auto& count: model->counts) {
     CheckpointCount cc;
     cc.name = count->name;
     cc.file_name = count->file_name;
+    if (!get_file_size(cc.file_name, cc.file_size)) {
+      cc.file_size = 0;
+    }
     const auto& items = count->count_event->mol_rxn_count_items;
     if (items.size() == 1 && items[0].terms.size() == 1 && items[0].terms[0].is_rxn_count()) {
       // a single term has a positive sign, so its total is not negative

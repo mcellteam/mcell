@@ -202,6 +202,7 @@ CheckpointStateWriter::CheckpointStateWriter(const std::string& file_name_, cons
     b.put_string(c.file_name);
     b.put(static_cast<std::uint8_t>(c.has_reaction_total ? 1 : 0));
     b.put(c.reaction_total);
+    b.put(c.file_size);
   }
 
   b.put(static_cast<std::uint8_t>(state.vertices_moved ? 1 : 0));
@@ -431,12 +432,13 @@ CheckpointStateReader::CheckpointStateReader(const std::string& file_name_)
     vr.rate_constant = r.get<double>();
   }
 
-  state.counts.resize(r.get_table_size(r.get<std::uint32_t>(), 4 + 4 + 1 + 8));
+  state.counts.resize(r.get_table_size(r.get<std::uint32_t>(), 4 + 4 + 1 + 8 + 8));
   for (CheckpointCount& c: state.counts) {
     c.name = r.get_string();
     c.file_name = r.get_string();
     c.has_reaction_total = r.get_bool();
     c.reaction_total = r.get<std::uint64_t>();
+    c.file_size = r.get<std::uint64_t>();
   }
 
   state.vertices_moved = r.get_bool();

@@ -265,7 +265,9 @@ append_to_count_output_data: bool
 
   | Used for checkpointing, instead of creating new files for Count observables data, 
   | new values are appended to the existing files. If such files do not exist, new files are
-  | created.
+  | created, a .gdat file with its header.
+  | A model resumed through Model.load_checkpoint always appends to its count files,
+  | whatever this value is.
   | - default argument value in constructor: False
 
 .. _Config__continue_after_sigalrm:

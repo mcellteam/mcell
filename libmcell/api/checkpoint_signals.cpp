@@ -27,9 +27,11 @@
 #include "api/api_common.h"
 #include "api/model.h"
 #include "api/python_exporter.h"
+#include "api/python_export_constants.h"
 #include "src4/world.h"
 #include "src4/custom_function_call_event.h"
 #include "src4/viz_output_event.h"
+#include "src4/checkpoint_files.hpp"
 
 using namespace std;
 
@@ -128,6 +130,8 @@ struct CheckpointRequest {
 struct CheckpointFolder {
   std::string dir; // as the first request for it gives it
   std::string key; // the same for every spelling of the folder
+  // for a custom_dir, the method that the first request for it came from
+  const char* custom_dir_method_name = nullptr;
   bool continues = false;
   bool stops = false;
   bool warned = false;
@@ -167,6 +171,39 @@ static std::string get_checkpoint_folder_key(const std::string& dir) {
 }
 
 
+void check_checkpoint_custom_dir(const std::string& custom_dir, const char* method_name) {
+  const CheckpointFolderState state = get_checkpoint_folder_state(
+      custom_dir, {S(SIMULATION_STATE) + BIN_EXT, S(SIMULATION_STATE) + PY_EXT});
+
+  if (state == CheckpointFolderState::OTHER) {
+    throw RuntimeError(S(NAME_CLASS_MODEL) + "." + method_name + " cannot save into " + custom_dir +
+        ": the folder exists and is not an MCell checkpoint, and saving would replace it. " +
+        "Choose a " + NAME_CUSTOM_DIR + " that does not exist yet or that holds a checkpoint.");
+  }
+  if (state == CheckpointFolderState::CURRENT_FOLDER) {
+    throw RuntimeError(S(NAME_CLASS_MODEL) + "." + method_name + " cannot save into " + custom_dir +
+        ": the folder is the current working directory or contains it, and saving would replace it. " +
+        "Choose another " + NAME_CUSTOM_DIR + ".");
+  }
+}
+
+
+void save_checkpoint_into(Model* model, const std::string& dir, const char* custom_dir_method_name) {
+  if (custom_dir_method_name != nullptr) {
+    // the folder may have changed since the call
+    check_checkpoint_custom_dir(dir, custom_dir_method_name);
+  }
+
+  save_checkpoint_folder(dir, [model](const std::string& tmp_dir) {
+    PythonExporter exporter(model);
+    exporter.save_checkpoint(tmp_dir);
+  });
+
+  cout << "Saved checkpoint in iteration " << model->get_world()->stats.get_current_iteration() <<
+      " into " << dir << "\n";
+}
+
+
 // runs as the first checkpoint save of an iteration and serves every request for this
 // iteration that the simulation has taken up, also those taken up while it saves: each
 // folder is saved once, in the order of the requests, and the simulation stops after all
@@ -190,6 +227,30 @@ void save_checkpoint_func(const double time, CheckpointSaveEventContext ctx) {
   const uint64_t current_it = world->stats.get_current_iteration();
 
   scheduler.begin_event_group(EVENT_TYPE_INDEX_CALL_START_ITERATION_CHECKPOINT, time);
+
+  // when an error leaves this function, it ends the requests of this iteration that
+  // are not saved yet, and the group; the iteration hasn't started, so its other
+  // events run when Model.run_iterations is called again (Scheduler::handle_next_event
+  // drops this event)
+  struct EndGroupOnError {
+    explicit EndGroupOnError(Scheduler& scheduler_) : scheduler(scheduler_), done(false) { }
+    ~EndGroupOnError() {
+      if (!done) {
+        std::vector<BaseEvent*> members;
+        scheduler.take_event_group_members(members);
+        for (BaseEvent* member: members) {
+          delete member;
+        }
+        scheduler.end_event_group(false);
+      }
+    }
+    Scheduler& scheduler;
+    bool done;
+  } end_group_on_error(scheduler);
+
+  // every checkpoint of this iteration records the sizes of the count files
+  // with all rows before it
+  world->flush_and_sync_buffers();
 
   std::vector<CheckpointRequest> requests;
   requests.push_back(CheckpointRequest{ctx, running_checkpoint_event->return_from_run_n_iterations});
@@ -233,6 +294,9 @@ void save_checkpoint_func(const double time, CheckpointSaveEventContext ctx) {
         CheckpointFolder new_folder;
         new_folder.dir = dir;
         new_folder.key = key;
+        if (!request.ctx.append_it_to_dir) {
+          new_folder.custom_dir_method_name = request.ctx.method_name;
+        }
         folders.push_back(new_folder);
         folder = folders.end() - 1;
       }
@@ -257,11 +321,16 @@ void save_checkpoint_func(const double time, CheckpointSaveEventContext ctx) {
       }
     }
 
+    // the custom folders of these requests are checked again before any is saved
+    for (const CheckpointFolder& folder: folders) {
+      if (!folder.saved && folder.custom_dir_method_name != nullptr) {
+        check_checkpoint_custom_dir(folder.dir, folder.custom_dir_method_name);
+      }
+    }
     for (CheckpointFolder& folder: folders) {
       if (!folder.saved) {
         cout << "Saving scheduled checkpoint in iteration " << current_it << " into " << folder.dir << "\n";
-        PythonExporter exporter(ctx.model);
-        exporter.save_checkpoint(folder.dir);
+        save_checkpoint_into(ctx.model, folder.dir, folder.custom_dir_method_name);
         folder.saved = true;
       }
     }
@@ -270,6 +339,7 @@ void save_checkpoint_func(const double time, CheckpointSaveEventContext ctx) {
   // read by the scheduler after this event
   running_checkpoint_event->return_from_run_n_iterations = stop;
   // when the simulation continues, this iteration's other events run next, so it has started
+  end_group_on_error.done = true;
   scheduler.end_event_group(!stop);
 }
 

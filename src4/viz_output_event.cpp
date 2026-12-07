@@ -11,11 +11,16 @@
 ******************************************************************************/
 
 
+#include <algorithm>
+#include <cctype>
+#include <charconv>
+#include <filesystem>
 #include <iostream>
 #include <sstream>
 #include <iomanip>
 #include <stdio.h>
 #include <errno.h>
+#include <system_error>
 
 #include "logging.h"
 #include "mem_util.h"
@@ -76,11 +81,54 @@ string VizOutputEvent::iterations_to_string(const uint64_t current_iterations, c
 }
 
 
+const char* VizOutputEvent::get_file_type_name(const viz_mode_t mode) {
+  return (mode == ASCII_MODE) ? "ascii" : "cellbin";
+}
+
+
+std::vector<std::string> VizOutputEvent::find_files_from_iteration(
+    const std::string& file_prefix, const viz_mode_t mode, const uint64_t first_iteration) {
+
+  namespace fs = std::filesystem;
+
+  // <prefix>.<type>.<iteration>.dat, see create_and_open_output_file_name; the
+  // iteration has as many digits as total_iterations had in the run that wrote it
+  const fs::path prefix(file_prefix);
+  const fs::path folder = prefix.parent_path().empty() ? fs::path(".") : prefix.parent_path();
+  const std::string start = prefix.filename().string() + "." + get_file_type_name(mode) + ".";
+  const std::string end = ".dat";
+
+  std::vector<std::string> res;
+  std::error_code ec;
+  for (fs::directory_iterator it(folder, ec), it_end; !ec && it != it_end; it.increment(ec)) {
+    const std::string name = it->path().filename().string();
+    if (name.size() <= start.size() + end.size() ||
+        name.compare(0, start.size(), start) != 0 ||
+        name.compare(name.size() - end.size(), end.size(), end) != 0) {
+      continue;
+    }
+    const char* digits_begin = name.data() + start.size();
+    const char* digits_end = name.data() + name.size() - end.size();
+    uint64_t iteration;
+    const from_chars_result r = from_chars(digits_begin, digits_end, iteration);
+    if (r.ec != errc() || r.ptr != digits_end || !isdigit(static_cast<unsigned char>(*digits_begin))) {
+      continue;
+    }
+    if (iteration >= first_iteration && it->is_regular_file(ec)) {
+      res.push_back((prefix.parent_path() / name).string());
+    }
+  }
+  // a folder that doesn't exist holds no files
+  sort(res.begin(), res.end());
+  return res;
+}
+
+
 FILE* VizOutputEvent::create_and_open_output_file_name() {
 
   long long current_iteration = round(event_time); // NOTE: usage of round might be a little shaky here, maybe we will need a better way how to get the iteration index
   //fprintf(stderr, "***dumps: %lld\n", current_iteration);
-  const char* type_name = (viz_mode == ASCII_MODE) ? "ascii" : "cellbin";
+  const char* type_name = get_file_type_name(viz_mode);
   char* cf_name = CHECKED_SPRINTF(
       "%s.%s.%s.dat",
       file_prefix_name.c_str(),

@@ -33,7 +33,7 @@ std::string SimulationConfig::get_default_checkpoint_dir_prefix() const {
 
 
 std::string SimulationConfig::get_run_report_file_name() const {
-  return std::string(BNG::REPORT_DIR) + BNG::PATH_SEPARATOR + RUN_REPORT_PREFIX + seed_as_str() + BNG::REPORT_EXT;
+  return MCell::get_run_report_file_name(initial_seed);
 }
 
 
@@ -186,6 +186,19 @@ std::string get_seed_dir_name(const int seed) {
   std::stringstream seed_num;
   seed_num << std::setfill('0') << std::setw(API::DEFAULT_SEED_DIR_DIGITS) << seed;
   return API::DEFAULT_SEED_DIR_PREFIX + seed_num.str();
+}
+
+
+std::string get_run_report_file_name(const int seed) {
+  // the seed as BNG::BNGConfig::seed_as_str writes it
+  std::stringstream seed_num;
+  seed_num << std::setw(5) << std::setfill('0') << seed;
+  return std::string(BNG::REPORT_DIR) + BNG::PATH_SEPARATOR + RUN_REPORT_PREFIX + seed_num.str() + BNG::REPORT_EXT;
+}
+
+
+std::string get_default_viz_output_files_prefix(const int seed) {
+  return "./viz_data/" + get_seed_dir_name(seed) + "/Scene";
 }
 
 } // namespace MCell

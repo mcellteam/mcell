@@ -11,8 +11,13 @@
 
 #include "model.h"
 
+#include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <set>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "api/mcell4_converter.h"
 #include "api/python_exporter.h"
@@ -41,6 +46,8 @@
 #include "custom_function_call_event.h"
 #include "bngl_exporter.h"
 #include "checkpoint_state.hpp"
+#include "checkpoint_files.hpp"
+#include "simulation_config.h"
 
 #include "bng/rxn_class.h"
 
@@ -84,10 +91,162 @@ void Model::add_observables(std::shared_ptr<Observables> observables) {
 }
 
 
+namespace {
+
+// what initialize() changes in the outputs of the run that saved the loaded
+// checkpoint, once nothing can refuse the resume
+struct ResumeOutputChanges {
+  // count files longer than at the save, and their sizes at the save
+  std::vector<std::pair<std::string, uint64_t>> files_to_cut;
+  // frames of the visualization outputs at or after the checkpoint's iteration
+  std::vector<std::string> frames_to_delete;
+};
+
+} // namespace
+
+
+// "a, b and c"
+static std::string join_with_and(const std::vector<std::string>& items) {
+  std::string res;
+  for (size_t i = 0; i < items.size(); i++) {
+    if (i > 0) {
+      res += (i + 1 == items.size()) ? " and " : ", ";
+    }
+    res += items[i];
+  }
+  return res;
+}
+
+
+// whether the run whose report this is finished: its last entry, the last line
+// that starts with "Simulation " (World::report_run_start, World::end_simulation),
+// ends with RUN_REPORT_FINISHED; false when there is no report
+static bool run_report_says_finished(const std::string& file_name) {
+  std::ifstream in(file_name);
+  std::string line;
+  std::string last_entry;
+  while (std::getline(in, line)) {
+    if (line.compare(0, 11, "Simulation ") == 0) {
+      last_entry = line;
+    }
+  }
+  const std::string finished = RUN_REPORT_FINISHED;
+  return last_entry.size() >= finished.size() &&
+      last_entry.compare(last_entry.size() - finished.size(), finished.size(), finished) == 0;
+}
+
+
+// The outputs of a run resumed at iteration T from a checkpoint that load_checkpoint
+// loaded: count files continue from their sizes at the save, and visualization
+// frames start at T. Refuses, before anything is written:
+// - another seed than the checkpoint's;
+// - a count file shorter than at the save, whose rows before T are incomplete
+//   (a missing file is created when the resumed run writes its first rows);
+// - count files longer than at the save, or frames at or after T, when the run
+//   report says that the run that wrote them finished.
+// Otherwise returns the count files to cut back to their sizes at the save, and
+// the frames at or after T to delete, which the crashed or stopped run wrote.
+static ResumeOutputChanges check_outputs_for_resume(
+    const std::string& checkpoint_dir, const CheckpointState& state, const Model& model) {
+
+  const std::string checkpoint = "Checkpoint " + checkpoint_dir;
+  const int seed = model.config.seed;
+  if (state.seed != seed) {
+    throw RuntimeError(checkpoint + " was saved with seed " + to_string(state.seed) +
+        " and cannot be resumed with " + NAME_CLASS_CONFIG + "." + NAME_SEED + " " + to_string(seed) + ".");
+  }
+
+  ResumeOutputChanges changes;
+
+  // each file once, counts in .gdat format share theirs
+  std::vector<std::string> longer_files;
+  std::set<std::string> files_seen;
+  for (const CheckpointCount& cc: state.counts) {
+    if (!files_seen.insert(cc.file_name).second) {
+      continue;
+    }
+    uint64_t size;
+    if (!get_file_size(cc.file_name, size)) {
+      continue;
+    }
+    if (size < cc.file_size) {
+      throw RuntimeError(checkpoint + " cannot be resumed: " + cc.file_name + " has " + to_string(size) +
+          " bytes, fewer than the " + to_string(cc.file_size) + " it had when the checkpoint was saved, " +
+          "so its rows before iteration " + to_string(state.iteration) + " are incomplete. " +
+          "Restore the file from the run that saved the checkpoint.");
+    }
+    if (size > cc.file_size) {
+      longer_files.push_back(cc.file_name);
+      changes.files_to_cut.push_back(std::make_pair(cc.file_name, cc.file_size));
+    }
+  }
+
+  // the frames of each prefix and type of files once
+  std::vector<std::string> prefixes_with_frames;
+  std::set<std::pair<std::string, viz_mode_t>> outputs_seen;
+  for (const std::shared_ptr<VizOutput>& v: model.viz_outputs) {
+    const std::string prefix =
+        is_set(v->output_files_prefix) ? v->output_files_prefix : get_default_viz_output_files_prefix(seed);
+    // only the type in the file names matters
+    const viz_mode_t mode = (v->mode == VizMode::ASCII) ? ASCII_MODE : CELLBLENDER_MODE_V2;
+    if (!outputs_seen.insert(std::make_pair(prefix, mode)).second) {
+      continue;
+    }
+    const std::vector<std::string> frames =
+        VizOutputEvent::find_files_from_iteration(prefix, mode, state.iteration);
+    if (!frames.empty()) {
+      if (std::find(prefixes_with_frames.begin(), prefixes_with_frames.end(), prefix) == prefixes_with_frames.end()) {
+        prefixes_with_frames.push_back(prefix);
+      }
+      changes.frames_to_delete.insert(changes.frames_to_delete.end(), frames.begin(), frames.end());
+    }
+  }
+
+  if (longer_files.empty() && prefixes_with_frames.empty()) {
+    return changes;
+  }
+  const std::string report = get_run_report_file_name(seed);
+  if (run_report_says_finished(report)) {
+    std::string results;
+    if (prefixes_with_frames.empty()) {
+      results = join_with_and(longer_files);
+    }
+    else if (longer_files.empty()) {
+      results = "frames of " + join_with_and(prefixes_with_frames);
+    }
+    else {
+      for (const std::string& f: longer_files) {
+        results += f + ", ";
+      }
+      results.resize(results.size() - 2);
+      results += " and in frames of " + join_with_and(prefixes_with_frames);
+    }
+    throw RuntimeError(checkpoint + " cannot be resumed with seed " + to_string(seed) + ": according to " +
+        report + ", the run of seed " + to_string(seed) + " finished, and its results in " + results +
+        " go past iteration " + to_string(state.iteration) + ". Resuming would overwrite them. " +
+        "To keep them, resume with another " + NAME_CLASS_CONFIG + "." + NAME_SEED + ".");
+  }
+  return changes;
+}
+
+
+static void change_outputs_for_resume(const ResumeOutputChanges& changes) {
+  for (const auto& file_and_size: changes.files_to_cut) {
+    truncate_file(file_and_size.first, file_and_size.second);
+  }
+  for (const std::string& frame: changes.frames_to_delete) {
+    delete_file(frame);
+  }
+}
+
+
 void Model::initialize(const bool print_copyright) {
   if (world != nullptr) {
     throw RuntimeError("Model.initialize() can be called only once");
   }
+
+  // the outputs of the run that saved the loaded checkpoint
+  ResumeOutputChanges output_changes;
 
   if (checkpoint_loaded) {
     // the restored molecules' times count from the checkpoint's iteration
@@ -102,6 +261,8 @@ void Model::initialize(const bool print_copyright) {
           NAME_CLASS_MODEL + "." + NAME_CHECKPOINTED_MOLECULES + " or " +
           NAME_CLASS_CONFIG + "." + NAME_INITIAL_RNG_STATE + ", which only checkpoints of the older format use.");
     }
+    // writes nothing
+    output_changes = check_outputs_for_resume(checkpoint_dir, state, *this);
   }
 
   // semantic checks of the following classes must be called manually because
@@ -143,6 +304,12 @@ void Model::initialize(const bool print_copyright) {
   // load_checkpoint loaded; must be done after world initialization
   converter.convert_after_init();
   checkpoint_state.reset(); // closes simulation_state.bin
+
+  // nothing refuses the model any more: the resumed run's count files continue
+  // from the checkpoint, its frames start there, and the run report gets the
+  // run's first entry
+  change_outputs_for_resume(output_changes);
+  world->report_run_start();
 
   if (!checkpointed_molecules.empty() || checkpoint_loaded) {
     warn_about_rates_set_before_resume();
@@ -684,12 +851,14 @@ void Model::export_to_bngl(const std::string& file_name,
 }
 
 
-// for the checkpoint event, saved into custom_dir when set
+// for the checkpoint event, saved into custom_dir when set; method_name is the
+// Model method that asks for it
 static CheckpointSaveEventContext create_checkpoint_save_event_context(
-    Model* model, World* world, const std::string& custom_dir) {
+    Model* model, World* world, const std::string& custom_dir, const char* method_name) {
 
   CheckpointSaveEventContext ctx;
   ctx.model = model;
+  ctx.method_name = method_name;
 
   if (is_set(custom_dir)) {
     ctx.dir_prefix = custom_dir;
@@ -707,12 +876,15 @@ void Model::save_checkpoint(const std::string& custom_dir) {
   if (!initialized) {
     throw RuntimeError(S("Model must be initialized for ") + NAME_SAVE_CHECKPOINT + ".");
   }
+  if (is_set(custom_dir)) {
+    check_checkpoint_custom_dir(custom_dir, NAME_SAVE_CHECKPOINT);
+  }
 
   if (iterations_running) {
     // during an iteration, from a callback or from another thread: the simulation is in
     // the middle of an iteration, so the checkpoint is saved at the start of the next one
     world->schedule_checkpoint_event_at_next_iteration_start(
-        create_checkpoint_save_event_context(this, world, custom_dir));
+        create_checkpoint_save_event_context(this, world, custom_dir, NAME_SAVE_CHECKPOINT));
     return;
   }
 
@@ -729,8 +901,8 @@ void Model::save_checkpoint(const std::string& custom_dir) {
         BNG::PATH_SEPARATOR;
   }
 
-  PythonExporter exporter(this);
-  exporter.save_checkpoint(dir);
+  world->flush_and_sync_buffers();
+  save_checkpoint_into(this, dir, is_set(custom_dir) ? NAME_SAVE_CHECKPOINT : nullptr);
 }
 
 
@@ -754,8 +926,13 @@ void Model::schedule_checkpoint(
     throw RuntimeError(S("Method ") + NAME_SCHEDULE_CHECKPOINT + " - cannot schedule checkpoint to the past.");
   }
 
+  if (is_set(custom_dir)) {
+    check_checkpoint_custom_dir(custom_dir, NAME_SCHEDULE_CHECKPOINT);
+  }
+
   // prepare context for callback
-  CheckpointSaveEventContext ctx = create_checkpoint_save_event_context(this, world, custom_dir);
+  CheckpointSaveEventContext ctx =
+      create_checkpoint_save_event_context(this, world, custom_dir, NAME_SCHEDULE_CHECKPOINT);
   ctx.requested_iteration = iteration;
 
   world->schedule_checkpoint_event(iteration, continue_simulation, ctx);
@@ -797,6 +974,7 @@ void Model::load_checkpoint(const std::string& dir) {
   config.initial_time = state.time;
 
   checkpoint_state = reader;
+  checkpoint_dir = dir;
   checkpoint_loaded = true;
 }
 

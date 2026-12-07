@@ -38,6 +38,7 @@ set(SRC4_SOURCE_FILES
     bng_data_to_datamodel_converter.cpp
     bngl_exporter.cpp
     checkpoint_state.cpp
+    checkpoint_files.cpp
 )
 
 # The geometry analysis that replaced VTK, and the mesh table and checks that
@@ -91,9 +92,10 @@ endif()
 set_source_files_properties(mesh_utils.cpp PROPERTIES COMPILE_OPTIONS
     "${MCELL_CXX23};${MCELL_CXX23_GLM}")
 
-# The state file of a checkpoint, simulation_state.bin; it includes no MCell
-# header but xxh64.hpp, so it needs only the C++23 flag.
-set_source_files_properties(checkpoint_state.cpp PROPERTIES COMPILE_OPTIONS "${MCELL_CXX23}")
+# The state file of a checkpoint, simulation_state.bin, and the files and
+# folders of checkpoints; they include no MCell header but xxh64.hpp, so they
+# need only the C++23 flag.
+set_source_files_properties(checkpoint_state.cpp checkpoint_files.cpp PROPERTIES COMPILE_OPTIONS "${MCELL_CXX23}")
 
 # The exported volume of a compartment, its volume times length_unit^3 minus
 # the volumes of its children, is one multiply-subtract

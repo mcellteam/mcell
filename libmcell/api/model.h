@@ -198,6 +198,8 @@ private:
 
   // see get_checkpoint_state
   std::shared_ptr<CheckpointStateReader> checkpoint_state;
+  // the folder that load_checkpoint was called with, as given
+  std::string checkpoint_dir;
   bool checkpoint_loaded = false;
 
   // true while run_iterations runs; set and cleared while the GIL is held, so that

@@ -18,8 +18,9 @@
 // their IDs, every molecule of the partition and the order in which they are
 // simulated, the pairs of surface molecules that bind walls together, the
 // volumes counted for volume molecules, the positions in
-// variable-rate tables, the reaction-count totals, and the XXH64 checksums of
-// the checkpoint's Python files and of this file's own contents.
+// variable-rate tables, the reaction-count totals and the sizes of the count
+// files, and the XXH64 checksums of the checkpoint's Python files and of this
+// file's own contents.
 //
 // Values are written as they are in memory, so they are exact: times and
 // positions in MCell's internal units, doubles bit for bit, in the byte order of
@@ -33,7 +34,7 @@
 //   the next molecule ID, the order in which molecules are simulated and the
 //   pairs of surface molecules
 //   the tables: species and the next species ID, geometry objects, counted
-//   volumes, variable rates, counts
+//   volumes, variable rates, counts with the sizes of their files
 //   the moved-vertices flag and the numbers of registered callbacks
 //   the checksums of the checkpoint's Python files
 //   the number of molecules, then one fixed-size record per molecule
@@ -57,8 +58,9 @@
 
 namespace MCell {
 
-// the format version this MCell writes and reads
-constexpr std::uint32_t CHECKPOINT_STATE_FORMAT_VERSION = 1;
+// the format version this MCell writes and reads; version 2 added the sizes of
+// the count files
+constexpr std::uint32_t CHECKPOINT_STATE_FORMAT_VERSION = 2;
 
 // an index into a table of the file that refers to nothing
 constexpr std::uint32_t CHECKPOINT_INDEX_NONE = UINT32_MAX;
@@ -110,6 +112,9 @@ struct CheckpointCount {
   // the number of reactions counted from the start of the simulation,
   // without the count's multiplier
   std::uint64_t reaction_total = 0;
+  // the size of the count's file after the save wrote its rows into it, 0 when
+  // the file didn't exist; a resume cuts the file back to it
+  std::uint64_t file_size = 0;
 };
 
 struct CheckpointFileChecksum {

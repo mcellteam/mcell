@@ -41,6 +41,7 @@
 #include "mol_order_shuffle_event.h"
 #include "counted_volume_utils.h"
 #include "wall_overlap.h"
+#include "checkpoint_files.hpp"
 
 #include "api/mol_wall_hit_info.h"
 #include "api/geometry_object.h"
@@ -380,20 +381,26 @@ void World::init_simulation(const double start_time) {
   // start memory check timer
   memory_limit_checker.start_timed_check(this, config.memory_limit_gb);
 
+  if (stats.get_current_iteration() != 0) {
+    cout << "Iterations: " << stats.get_current_iteration() << " of " << total_iterations << " (resuming a checkpoint)\n";
+  }
+
+  simulation_initialized = true;
+}
+
+
+void World::report_run_start() {
   if (stats.get_current_iteration() == 0) {
     // not starting from a checkpoint
     config.initialize_run_report_file();
     BNG::append_to_report(config.get_run_report_file_name(), "Simulation started ");
   }
   else {
-    cout << "Iterations: " << stats.get_current_iteration() << " of " << total_iterations << " (resuming a checkpoint)\n";
     BNG::append_to_report(config.get_run_report_file_name(), "Simulation resumed from a checkpoint ");
   }
   BNG::append_to_report(config.get_run_report_file_name(),
       "at iteration " + to_string(stats.get_current_iteration()) +
       " and time " + BNG::get_current_date_time() + ".\n");
-
-  simulation_initialized = true;
 }
 
 
@@ -544,13 +551,24 @@ uint64_t World::run_n_iterations(const uint64_t num_iterations, const bool termi
 }
 
 
+// a new file is created at once, empty, so that a run that writes no rows
+// leaves it empty; a file appended to is opened by its first flush, so that
+// Model.initialize() can still cut it back to its size at the checkpoint, and a
+// refused resume leaves it as it was
+static void open_count_buffer_at_creation(CountBuffer& buffer, const bool open_for_append) {
+  if (!open_for_append) {
+    buffer.open();
+  }
+}
+
+
 count_buffer_id_t World::create_dat_count_buffer(
     const std::string file_name, const size_t buffer_size, const bool open_for_append) {
   count_buffer_id_t id = count_buffers.size();
   std::vector<std::string> column_names = { file_name }; // name is not used when .dat format is used
   count_buffers.push_back(
       CountBuffer(CountOutputFormat::DAT, file_name, column_names, buffer_size, open_for_append));
-  count_buffers.back().open();
+  open_count_buffer_at_creation(count_buffers.back(), open_for_append);
   return id;
 }
 
@@ -561,7 +579,7 @@ count_buffer_id_t World::create_gdat_count_buffer(
   count_buffer_id_t id = count_buffers.size();
   count_buffers.push_back(
       CountBuffer(CountOutputFormat::GDAT, file_name, column_names, buffer_size, open_for_append));
-  count_buffers.back().open();
+  open_count_buffer_at_creation(count_buffers.back(), open_for_append);
   return id;
 }
 
@@ -570,6 +588,18 @@ void World::flush_buffers() {
   // only flush count buffers
   for (CountBuffer& b: count_buffers) {
     b.flush();
+  }
+}
+
+
+void World::flush_and_sync_buffers() {
+  // a buffer opens its file again when it is flushed after it was closed, and
+  // a file not opened for appending is then truncated
+  if (!buffers_flushed) {
+    flush_buffers();
+  }
+  for (const CountBuffer& b: count_buffers) {
+    sync_file(b.get_filename());
   }
 }
 
@@ -640,7 +670,7 @@ void World::end_simulation(const bool print_final_report) {
       " and time " + BNG::get_current_date_time() + ", " +
       ((run_n_iterations_terminated_with_checkpoint) ?
           "terminated due to checkpoint.\n" :
-          "all iterations were finished.\nFINISHED\n"));
+          std::string(RUN_REPORT_FINISHED) + "\nFINISHED\n"));
 
   simulation_ended = true;
 }
@@ -651,6 +681,7 @@ void World::init_and_run_simulation(const bool dump_initial_state, const bool du
   // do initialization, also insert
   // defragmentation and end simulation event
   init_simulation(TIME_SIMULATION_START);
+  report_run_start();
 
   if (dump_initial_state) {
     dump(dump_with_geometry);

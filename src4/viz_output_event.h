@@ -13,6 +13,9 @@
 #ifndef SRC4_VIZ_OUTPUT_EVENT_H_
 #define SRC4_VIZ_OUTPUT_EVENT_H_
 
+#include <string>
+#include <vector>
+
 #include "base_event.h"
 #include "mcell_structs_shared.h"
 
@@ -44,6 +47,14 @@ public:
   bool should_visualize_all_species() const;
 
   static std::string iterations_to_string(const uint64_t current_iterations, const uint64_t total_iterations);
+
+  // the type in the names of the files of a mode: "ascii" or "cellbin"
+  static const char* get_file_type_name(const viz_mode_t mode);
+
+  // the files <prefix>.<type>.<iteration>.dat that an event with this prefix and
+  // mode writes, for the iterations from first_iteration on, sorted by name
+  static std::vector<std::string> find_files_from_iteration(
+      const std::string& file_prefix, const viz_mode_t mode, const uint64_t first_iteration);
 
   viz_mode_t viz_mode;
   std::string file_prefix_name;

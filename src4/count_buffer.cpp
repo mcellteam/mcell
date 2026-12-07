@@ -14,6 +14,7 @@
 
 #include <array>
 #include <charconv>
+#include <filesystem>
 #include <system_error>
 
 #include "logging.h"
@@ -133,19 +134,21 @@ bool CountBuffer::open(bool error_is_fatal) {
 
   FSUtils::make_dir_for_file_w_multiple_attempts(filename);
 
+  bool write_header = output_format == CountOutputFormat::GDAT;
   if (!open_for_append) {
     // create an empty file so that we know that nothing was stored
     fout.open(filename);
   }
   else {
     // appending is used when restoring a checkpoint
-    // opens a new file if the file does not exist
+    // opens a new file if the file does not exist; a file that is new or empty
+    // gets the header
+    std::error_code ec;
+    const uintmax_t size = filesystem::file_size(filename, ec);
+    if (!ec && size > 0) {
+      write_header = false;
+    }
     fout.open(filename, std::ofstream::out | std::ofstream::app);
-  }
-
-  // write header
-  if (output_format == CountOutputFormat::GDAT && !open_for_append) {
-    write_gdat_header();
   }
 
   if (!fout.is_open()) {
@@ -154,6 +157,10 @@ bool CountBuffer::open(bool error_is_fatal) {
       mcell_error("Terminating due to error.");
     }
     return false;
+  }
+
+  if (write_header) {
+    write_gdat_header();
   }
   return true;
 }

@@ -15,6 +15,9 @@
 #include "defines.h"
 
 const char* const RUN_REPORT_PREFIX = "run_report_";
+// how the last entry of a run report ends when the run finished, that is, when
+// end_simulation() didn't stop at a checkpoint
+const char* const RUN_REPORT_FINISHED = "all iterations were finished.";
 const char* const GEOMETRY_REPORT_PREFIX = "geometry_report_";
 
 namespace MCell {
@@ -139,6 +142,12 @@ private:
 };
 
 std::string get_seed_dir_name(const int seed);
+
+// reports/run_report_<SEED>.txt
+std::string get_run_report_file_name(const int seed);
+
+// the prefix of a VizOutput's files when it sets none
+std::string get_default_viz_output_files_prefix(const int seed);
 
 } // namespace MCell
 

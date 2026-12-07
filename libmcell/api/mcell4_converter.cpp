@@ -1657,6 +1657,11 @@ void MCell4Converter::convert_count_terms_recursively(
 
 void MCell4Converter::convert_mol_or_rxn_count_events_and_init_counting_flags() {
 
+  // a resume from a checkpoint that Model.load_checkpoint loaded continues the
+  // count files, which Model.initialize() cut back to their sizes at the save
+  const bool append_to_count_files =
+      model->config.append_to_count_output_data || model->get_checkpoint_state() != nullptr;
+
   // collect counts with gdat format outputting to the same file
   std::map<std::string, vector<uint>> gdat_filename_to_count_indices;
   for (uint i = 0 ; i < model->counts.size(); i++) {
@@ -1710,7 +1715,7 @@ void MCell4Converter::convert_mol_or_rxn_count_events_and_init_counting_flags() 
     count_buffer_id_t buffer_id =
         world->create_gdat_count_buffer(
             pair_fname_indices.first, names,
-            API::DEFAULT_COUNT_BUFFER_SIZE, model->config.append_to_count_output_data);
+            API::DEFAULT_COUNT_BUFFER_SIZE, append_to_count_files);
 
     // these are local column indices and must start from 0
     for (uint i = 0; i < pair_fname_indices.second.size(); i++){
@@ -1734,7 +1739,7 @@ void MCell4Converter::convert_mol_or_rxn_count_events_and_init_counting_flags() 
 
     if (c->output_format == CountOutputFormat::DAT) {
       buffer_id = world->create_dat_count_buffer(
-            c->file_name, API::DEFAULT_COUNT_BUFFER_SIZE, model->config.append_to_count_output_data);
+            c->file_name, API::DEFAULT_COUNT_BUFFER_SIZE, append_to_count_files);
       column_index = 0;
     }
     else {
@@ -1779,7 +1784,7 @@ void MCell4Converter::convert_viz_output_events() {
     viz_event->viz_mode = convert_viz_mode(v->mode);
 
     if (!is_set(v->output_files_prefix)) {
-      v->output_files_prefix = "./viz_data/" + get_seed_dir_name(model->config.seed) + "/Scene";
+      v->output_files_prefix = get_default_viz_output_files_prefix(model->config.seed);
     }
     viz_event->file_prefix_name = v->output_files_prefix;
 

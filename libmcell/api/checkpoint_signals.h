@@ -31,7 +31,23 @@ struct CheckpointSaveEventContext {
   // didn't name one (iteration 0, signals, Model.save_checkpoint during an iteration);
   // the save warns when the scheduler moved the request to a later iteration
   uint64_t requested_iteration = 0;
+  // the Model method that made the request, NAME_SAVE_CHECKPOINT or
+  // NAME_SCHEDULE_CHECKPOINT, named when the save refuses its custom_dir; null
+  // for a signal
+  const char* method_name = nullptr;
 };
+
+// refuses a custom_dir that a save must not replace: a folder that exists and is
+// neither empty nor an MCell checkpoint, or that is the current working directory
+// or contains it; method_name is the Model method that was called with it
+void check_checkpoint_custom_dir(const std::string& custom_dir, const char* method_name);
+
+// saves a checkpoint of the current iteration into dir, whose count files were
+// written and synced by World::flush_and_sync_buffers: checks a custom_dir again
+// (custom_dir_method_name is the method that asked for it, null for the default
+// folder), writes the files under a temporary name (save_checkpoint_folder),
+// and prints the line "Saved checkpoint ..." when the folder has its name
+void save_checkpoint_into(Model* model, const std::string& dir, const char* custom_dir_method_name);
 
 // may be called only once
 void set_checkpoint_signals(Model* model);

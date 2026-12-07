@@ -585,11 +585,25 @@ save_checkpoint (custom_dir: str=None)
   | The default directory structure is checkpoints/seed_<SEED>/it_<ITERATION>,
   | it can be changed by setting 'custom_dir'.
   | If used during an iteration such as in a callback, an event is scheduled for the  
-  | beginning of the next iteration. This scheduled event saves the checkpoint.
+  | beginning of the next iteration. This scheduled event saves the checkpoint.  
+  | 
+  | Every save, also one that Model.schedule_checkpoint or a signal asked for,
+  | first writes the rows that the count files wait for into them. It then
+  | writes the checkpoint into the folder .tmp_<name> next to its folder, and
+  | gives it its name only when it is complete, replacing an existing folder
+  | of that name. Each file is written to the disk, so a crash of the process
+  | or of the machine leaves the previous or the new checkpoint complete under
+  | the name, and the count files with all rows before its iteration. When the
+  | folder has its name, the save prints "Saved checkpoint in iteration
+  | <ITERATION> into <folder>".
 
 * | custom_dir: str = None
   | Sets custom directory where the checkpoint will be stored. 
-  | The default is 'checkpoints/seed_<SEED>/it_<ITERATION>'.
+  | The default is 'checkpoints/seed_<SEED>/it_<ITERATION>'. 
+  | An existing folder is replaced only when it is empty or holds an MCell
+  | checkpoint. Any other existing folder, and a folder that is the current
+  | working directory or contains it, is refused with RuntimeError, at the
+  | call and again at the save.
 
   | Example: `2700_save_checkpoint_rxn_in_box/model.py <https://github.com/mcellteam/mcell_tests/blob/master/tests/pymcell4_positive/2700_save_checkpoint_rxn_in_box/model.py>`_ 
 
@@ -677,6 +691,11 @@ schedule_checkpoint (iteration: int=0, continue_simulation: bool=False, custom_d
   | checkpoints/seed_<SEED>/it_<ITERATION>, with the checkpoint's iteration
   | written with as many digits as config.total_iterations (it_01 when
   | total_iterations is 40).
+  | It is saved as Model.save_checkpoint describes, and an existing folder is
+  | replaced only when it is empty or holds an MCell checkpoint. Any other
+  | existing folder, and a folder that is the current working directory or
+  | contains it, is refused with RuntimeError, at the call and again at the
+  | save.
 
   | Example: `2760_schedule_checkpoint_async_w_timer/model.py <https://github.com/mcellteam/mcell_tests/blob/master/tests/nutmeg4_pymcell4/2760_schedule_checkpoint_async_w_timer/model.py>`_ 
 
@@ -695,6 +714,22 @@ load_checkpoint (dir: str)
   | It sets config.initial_iteration and config.initial_time to the checkpoint's iteration
   | and time.
   | Must be called after all model components were added and before initialize().
+  | 
+  | initialize() then continues the outputs of the run that saved the
+  | checkpoint, from the checkpoint's iteration T on\:
+  | - each count file is cut back to its size at the save and appended to,
+  |   whatever config.append_to_count_output_data is; a count file that
+  |   doesn't exist is created and starts at T, a .gdat file with its header;
+  | - visualization files of iterations T and later are deleted.
+  | Before it changes any file, initialize() refuses with RuntimeError\:
+  | - a config.seed other than the checkpoint's;
+  | - a count file shorter than at the save, whose rows before T are
+  |   incomplete;
+  | - count files longer than at the save, or visualization files of
+  |   iterations T and later, when reports/run_report_<SEED>.txt says that
+  |   the run of this seed finished; resuming would overwrite its results.
+  | Only the sizes of count files are compared\: a count file that another
+  | run wrote again after the save, at least as long, is not detected.
 
 * | dir: str
   | Checkpoint directory, e.g. 'checkpoints/seed_00001/it_06000'.
