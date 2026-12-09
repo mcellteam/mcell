@@ -525,6 +525,10 @@ def write_attr_with_get_set(f, class_def, attr):
         f.write('      throw RuntimeError("Value \'' + name + '\' of " + get_object_description() + " "\n')
         f.write('                         "cannot be set after model is initialized.");\n')
         f.write('    }\n')
+        # objects that Model.load_checkpoint() marked, see BaseDataClass
+        f.write('    if (kept_from_checkpoint) {\n')
+        f.write('      throw_kept_from_checkpoint("' + name + '");\n')
+        f.write('    }\n')
     
     if has_single_superclass(class_def):
         f.write('    ' + CACHED_DATA_ARE_UPTODATE_ATTR + ' = false;\n');

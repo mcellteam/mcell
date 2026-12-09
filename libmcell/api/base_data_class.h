@@ -20,11 +20,18 @@ namespace API {
 
 class PythonExportContext;
 
+// the second sentence of the messages that refuse a change between
+// Model.load_checkpoint() and Model.initialize() (decision 2A of 2026-12-08)
+const char* const MSG_RESUMED_MODEL_KEEPS =
+    "A resumed model keeps the checkpoint's time step, geometry, surface classes, "
+    "surface grid density and species names.";
+
 // base class for all classes that hold the model input data
 class BaseDataClass: public BaseExportClass {
 public:
   BaseDataClass()
-    : class_name(STR_UNSET), name(STR_UNSET), initialized(false), cached_data_are_uptodate(false) {
+    : class_name(STR_UNSET), name(STR_UNSET), initialized(false),
+      kept_from_checkpoint(false), in_loaded_checkpoint(false), cached_data_are_uptodate(false) {
   }
   virtual ~BaseDataClass() {
   }
@@ -45,6 +52,9 @@ public:
     // Model.initialize() read, while the next checkpoint would save the new one
     if (initialized) {
       throw RuntimeError("Value 'name' of " + get_object_description() + " cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("name");
     }
     cached_data_are_uptodate = false;
     name = name_;
@@ -68,6 +78,28 @@ public:
 
   bool initialized;
   virtual void set_initialized() = 0;
+
+  // set by Model.load_checkpoint() on the model's objects, until Model.initialize()
+  // (decision 1A of 2026-12-08): kept_from_checkpoint on the objects that the
+  // restored state depends on as a whole, whose generated setters refuse every
+  // change; in_loaded_checkpoint on the objects whose hand-written setters refuse
+  // only some values, such as a species name
+  bool kept_from_checkpoint;
+  bool in_loaded_checkpoint;
+
+  // a value that a resumed model keeps
+  [[noreturn]] void throw_kept_from_checkpoint(const std::string& attr_name) const {
+    throw RuntimeError("Value '" + attr_name + "' of " + get_object_description() + " "
+        "cannot be set after Model.load_checkpoint(). " + MSG_RESUMED_MODEL_KEEPS);
+  }
+
+  // for the hand-written setters of the values that a resumed model keeps; after
+  // Model.initialize() the setters refuse every change with their own message
+  void error_if_in_loaded_checkpoint(const char* attr_name) const {
+    if (!initialized && in_loaded_checkpoint) {
+      throw_kept_from_checkpoint(attr_name);
+    }
+  }
 
   // attribute used when some caching is employed
   mutable bool cached_data_are_uptodate;
@@ -93,6 +125,8 @@ public:
   virtual void set_all_attributes_as_default_or_unset() {
     name = STR_UNSET;
     initialized = false;
+    kept_from_checkpoint = false;
+    in_loaded_checkpoint = false;
     cached_data_are_uptodate = false;
   };
 

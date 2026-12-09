@@ -13,10 +13,13 @@
 
 #include "checkpoint_files.hpp"
 
+#include <algorithm>
 #include <cerrno>
 #include <filesystem>
+#include <fstream>
 #include <stdexcept>
 #include <system_error>
+#include <vector>
 
 #include <fcntl.h>
 #ifdef _WIN32
@@ -318,6 +321,32 @@ void delete_file(const std::string& file_name) {
   fs::remove(file_name, ec);
   if (ec) {
     throw_error("delete " + file_name, ec);
+  }
+}
+
+
+void copy_file_start(const std::string& from, const std::string& to, const std::uint64_t size) {
+  const std::string action = "copy the first " + std::to_string(size) + " bytes of " + from + " to " + to;
+  const fs::path to_path(to);
+  if (to_path.has_parent_path()) {
+    std::error_code ec;
+    fs::create_directories(to_path.parent_path(), ec);
+    if (ec) {
+      throw_error(action, ec);
+    }
+  }
+  std::ifstream in(from, std::ios::binary);
+  std::ofstream out(to, std::ios::binary | std::ios::trunc);
+  std::vector<char> buffer(1 << 16);
+  std::uint64_t left = size;
+  while (in && out && left > 0) {
+    in.read(buffer.data(), static_cast<std::streamsize>(std::min<std::uint64_t>(left, buffer.size())));
+    out.write(buffer.data(), in.gcount());
+    left -= static_cast<std::uint64_t>(in.gcount());
+  }
+  out.close();
+  if (left > 0 || !out) {
+    throw std::runtime_error("Could not " + action + ".");
   }
 }
 

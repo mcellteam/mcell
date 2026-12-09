@@ -760,25 +760,44 @@ void World::reset_unimol_rxn_times(const BNG::rxn_rule_id_t rxn_rule_id) {
           "This unimol rxn must have been analyzed for this species because the species are instantiated");
 
       if (rxn->species_applicable_as_any_reactant.count(m.species_id) != 0) {
-        // new unimol time will be computed when the molecule is diffused
-        // the next time (we cannot change it right away for molecules that
-        // have longer timestep anyway because they were already diffused to the future)
-
-        // is this a nondiffusible molecule? - these don't have to be scheduled for diffusion,
-        // therefore their unimol rxn time would not be updated
-        const BNG::Species& s = get_all_species().get(m.species_id);
-        if (!s.can_diffuse() && (m.diffusion_time == TIME_FOREVER || m.diffusion_time == m.unimol_rxn_time)) {
-          // we cannot change the unimol rate if we are currently diffusing, but
-          // let's update it as soon as possible by running their diffusion
-          m.diffusion_time = scheduler.get_next_event_time();
-        }
-
-        m.unimol_rxn_time = TIME_INVALID;
-        m.clear_flag(MOLECULE_FLAG_RESCHEDULE_UNIMOL_RXN_ON_NEXT_RXN_RATE_UPDATE);
-        m.set_flag(MOLECULE_FLAG_SCHEDULE_UNIMOL_RXN);
+        reset_unimol_rxn_time(m);
       }
     }
   }
+}
+
+
+// e.g. after the molecules of a checkpoint were restored for another seed than
+// the checkpoint's, whose times were drawn with the checkpoint's seed (decision
+// 5B of the third round of 2026-12-08)
+void World::reset_unimol_rxn_times_of_all_molecules() {
+  for (Partition& p: partitions) {
+    for (Molecule& m: p.get_molecules()) {
+      if (!m.is_defunct() && m.unimol_rxn_time != TIME_INVALID) {
+        reset_unimol_rxn_time(m);
+      }
+    }
+  }
+}
+
+
+void World::reset_unimol_rxn_time(Molecule& m) {
+  // new unimol time will be computed when the molecule is diffused
+  // the next time (we cannot change it right away for molecules that
+  // have longer timestep anyway because they were already diffused to the future)
+
+  // is this a nondiffusible molecule? - these don't have to be scheduled for diffusion,
+  // therefore their unimol rxn time would not be updated
+  const BNG::Species& s = get_all_species().get(m.species_id);
+  if (!s.can_diffuse() && (m.diffusion_time == TIME_FOREVER || m.diffusion_time == m.unimol_rxn_time)) {
+    // we cannot change the unimol rate if we are currently diffusing, but
+    // let's update it as soon as possible by running their diffusion
+    m.diffusion_time = scheduler.get_next_event_time();
+  }
+
+  m.unimol_rxn_time = TIME_INVALID;
+  m.clear_flag(MOLECULE_FLAG_RESCHEDULE_UNIMOL_RXN_ON_NEXT_RXN_RATE_UPDATE);
+  m.set_flag(MOLECULE_FLAG_SCHEDULE_UNIMOL_RXN);
 }
 
 

@@ -79,6 +79,9 @@ public:
       throw RuntimeError("Value 'randcnt' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("randcnt");
+    }
     cached_data_are_uptodate = false;
     randcnt = new_randcnt_;
   }
@@ -92,6 +95,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'aa' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("aa");
     }
     cached_data_are_uptodate = false;
     aa = new_aa_;
@@ -107,6 +113,9 @@ public:
       throw RuntimeError("Value 'bb' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("bb");
+    }
     cached_data_are_uptodate = false;
     bb = new_bb_;
   }
@@ -120,6 +129,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'cc' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("cc");
     }
     cached_data_are_uptodate = false;
     cc = new_cc_;
@@ -135,6 +147,9 @@ public:
       throw RuntimeError("Value 'randslr' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("randslr");
+    }
     cached_data_are_uptodate = false;
     randslr = new_randslr_;
   }
@@ -149,6 +164,9 @@ public:
       throw RuntimeError("Value 'mm' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("mm");
+    }
     cached_data_are_uptodate = false;
     mm = new_mm_;
   }
@@ -162,6 +180,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'rngblocks' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("rngblocks");
     }
     cached_data_are_uptodate = false;
     rngblocks = new_rngblocks_;

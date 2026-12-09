@@ -78,6 +78,11 @@ void GeometryObject::translate(const std::vector<double> move) {
   if (geometry_object_id != GEOMETRY_OBJECT_ID_INVALID) {
     throw RuntimeError(S("Method ") + NAME_TRANSLATE + " may be called only before model initialization.");
   }
+  // marked by Model.load_checkpoint() (decision 1A of 2026-12-08)
+  if (kept_from_checkpoint) {
+    throw RuntimeError(S("Method ") + NAME_TRANSLATE + " cannot be called after " +
+        NAME_CLASS_MODEL + "." + NAME_LOAD_CHECKPOINT + "(). " + MSG_RESUMED_MODEL_KEEPS);
+  }
   for (auto& v: vertex_list) {
     v[0] += move[0];
     v[1] += move[1];

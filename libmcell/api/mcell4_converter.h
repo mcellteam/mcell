@@ -36,6 +36,7 @@ class InitialSurfaceReleases;
 class GeometryObject;
 class RegionExprNode;
 class ReleaseEvent;
+class VizOutputEvent;
 class MolOrRxnCountTerm;
 class MolOrRxnCountItem;
 class Region;
@@ -57,6 +58,8 @@ class SurfaceRegion;
 class GeometryObject;
 class MoleculeReleaseInfo;
 class ReleaseSite;
+class VizOutput;
+class ReactionRule;
 class Count;
 class CountTerm;
 class Species;
@@ -164,6 +167,12 @@ private:
 
   void check_all_mol_types_have_diffusion_const();
 
+  // the parts of convert_species, convert_release_events and
+  // convert_viz_output_events for one object
+  void convert_species(API::Species& s);
+  MCell::ReleaseEvent* convert_release_event(const std::shared_ptr<API::ReleaseSite>& r);
+  MCell::VizOutputEvent* convert_viz_output_event(API::VizOutput& v);
+
   // after init
   void convert_rng_state();
   void convert_checkpointed_molecules();
@@ -177,16 +186,30 @@ private:
       const CheckpointStateReader& reader);
   std::vector<counted_volume_index_t> restore_checkpoint_counted_volumes(
       const CheckpointStateReader& reader, const std::vector<geometry_object_index_t>& object_indices);
-  void restore_checkpoint_variable_rates(const CheckpointStateReader& reader);
+  void restore_checkpoint_rates(const CheckpointStateReader& reader);
   void restore_checkpoint_molecules(
       CheckpointStateReader& reader,
       const std::vector<geometry_object_index_t>& object_indices,
       const std::vector<counted_volume_index_t>& counted_volume_indices);
   void restore_checkpoint_count_totals(const CheckpointStateReader& reader);
 
+  // the changes made before initialize() that reach the restored state once it is
+  // restored: rates and new rules, then the objects added after load_checkpoint
+  void apply_rate_changes_and_new_rules();
+  void apply_fwd_rate_change(const API::ReactionRule& r);
+  void convert_deferred_objects();
+
   Model* model;
   World* world;
   BNGConverter bng_converter;
+
+  // on a model that loaded a checkpoint: the species, release sites and
+  // visualization outputs that load_checkpoint didn't find in the model, or
+  // that name other species than they did then; they are converted after the restore,
+  // so that new species get IDs after the saved ones (decision 10B of 2026-12-08)
+  std::vector<std::shared_ptr<API::Species>> deferred_species;
+  std::vector<std::shared_ptr<API::ReleaseSite>> deferred_release_sites;
+  std::vector<std::shared_ptr<API::VizOutput>> deferred_viz_outputs;
 
   // the checks of each geometry object, with its MeshTable, from
   // check_geometry_objects until convert_geometry_objects has linked the

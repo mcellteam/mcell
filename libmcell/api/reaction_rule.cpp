@@ -143,8 +143,18 @@ void ReactionRule::set_fwd_rate(const double new_fwd_rate_) {
       fwd_rate_set_before_initialize = true;
       fwd_rate_replaced_before_initialize = fwd_rate;
     }
+    record_fwd_values_before_first_set();
     cached_data_are_uptodate = false;
     fwd_rate = new_fwd_rate_;
+  }
+}
+
+
+void ReactionRule::record_fwd_values_before_first_set() {
+  if (!fwd_values_set_before_initialize) {
+    fwd_values_set_before_initialize = true;
+    fwd_rate_before_sets = fwd_rate;
+    variable_rate_before_sets = variable_rate;
   }
 }
 
@@ -164,6 +174,16 @@ void ReactionRule::set_rev_rate(const double new_rev_rate_) {
     rev_rate = new_rev_rate_;
   }
   else {
+    // adding or removing the reverse reaction would add or remove a BNG rule and
+    // renumber the next ones, by which the restore finds saved variable rates
+    // (decisions 1A and 2A of 2026-12-08)
+    if (in_loaded_checkpoint && is_set(rev_rate) != is_set(new_rev_rate_)) {
+      throw RuntimeError(S("Value '") + NAME_REV_RATE + "' of " + get_object_description() + " "
+          "cannot be set after " + NAME_CLASS_MODEL + "." + NAME_LOAD_CHECKPOINT + "(), because it would " +
+          (is_set(new_rev_rate_) ?
+            "make the rule reversible. To add a reverse reaction to a resumed model, add a new rule." :
+            "make the rule irreversible. To switch the reverse reaction off, set its rate to 0."));
+    }
     if (!rev_rate_set_before_initialize) {
       rev_rate_set_before_initialize = true;
       rev_rate_replaced_before_initialize = rev_rate;
@@ -171,6 +191,18 @@ void ReactionRule::set_rev_rate(const double new_rev_rate_) {
     cached_data_are_uptodate = false;
     rev_rate = new_rev_rate_;
   }
+}
+
+
+void ReactionRule::set_reactants(const std::vector<std::shared_ptr<Complex>> new_reactants_) {
+  // the restored molecules' reactions follow the checkpoint's reactants
+  // (decisions 1A and 2A of 2026-12-08)
+  if (!initialized && in_loaded_checkpoint) {
+    throw RuntimeError(S("Value '") + NAME_REACTANTS + "' of " + get_object_description() + " "
+        "cannot be set after " + NAME_CLASS_MODEL + "." + NAME_LOAD_CHECKPOINT + "(). " +
+        "To change a reaction of a resumed model, set its rate to 0 and add a new rule.");
+  }
+  GenReactionRule::set_reactants(new_reactants_);
 }
 
 
@@ -183,6 +215,7 @@ void ReactionRule::set_variable_rate(const std::vector<std::vector<double>> new_
   if (is_reversible()) {
     throw RuntimeError(S("Cannot set ") + NAME_VARIABLE_RATE + " for a reversible reaction.");
   }
+  record_fwd_values_before_first_set();
   cached_data_are_uptodate = false;
   variable_rate = new_variable_rate_;
   check_variable_rate();

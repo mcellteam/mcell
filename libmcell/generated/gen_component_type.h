@@ -69,6 +69,9 @@ public:
       throw RuntimeError("Value 'states' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("states");
+    }
     cached_data_are_uptodate = false;
     states = new_states_;
   }

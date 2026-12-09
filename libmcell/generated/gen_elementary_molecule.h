@@ -72,6 +72,9 @@ public:
       throw RuntimeError("Value 'elementary_molecule_type' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("elementary_molecule_type");
+    }
     cached_data_are_uptodate = false;
     elementary_molecule_type = new_elementary_molecule_type_;
   }
@@ -86,6 +89,9 @@ public:
       throw RuntimeError("Value 'components' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("components");
+    }
     cached_data_are_uptodate = false;
     components = new_components_;
   }
@@ -99,6 +105,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'compartment_name' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("compartment_name");
     }
     cached_data_are_uptodate = false;
     compartment_name = new_compartment_name_;

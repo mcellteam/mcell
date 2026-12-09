@@ -111,6 +111,9 @@ public:
       throw RuntimeError("Value 'seed' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("seed");
+    }
     cached_data_are_uptodate = false;
     seed = new_seed_;
   }
@@ -124,6 +127,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'time_step' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("time_step");
     }
     cached_data_are_uptodate = false;
     time_step = new_time_step_;
@@ -139,6 +145,9 @@ public:
       throw RuntimeError("Value 'use_bng_units' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("use_bng_units");
+    }
     cached_data_are_uptodate = false;
     use_bng_units = new_use_bng_units_;
   }
@@ -152,6 +161,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'surface_grid_density' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("surface_grid_density");
     }
     cached_data_are_uptodate = false;
     surface_grid_density = new_surface_grid_density_;
@@ -167,6 +179,9 @@ public:
       throw RuntimeError("Value 'interaction_radius' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("interaction_radius");
+    }
     cached_data_are_uptodate = false;
     interaction_radius = new_interaction_radius_;
   }
@@ -180,6 +195,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'intermembrane_interaction_radius' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("intermembrane_interaction_radius");
     }
     cached_data_are_uptodate = false;
     intermembrane_interaction_radius = new_intermembrane_interaction_radius_;
@@ -195,6 +213,9 @@ public:
       throw RuntimeError("Value 'vacancy_search_distance' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("vacancy_search_distance");
+    }
     cached_data_are_uptodate = false;
     vacancy_search_distance = new_vacancy_search_distance_;
   }
@@ -208,6 +229,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'center_molecules_on_grid' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("center_molecules_on_grid");
     }
     cached_data_are_uptodate = false;
     center_molecules_on_grid = new_center_molecules_on_grid_;
@@ -223,6 +247,9 @@ public:
       throw RuntimeError("Value 'partition_dimension' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("partition_dimension");
+    }
     cached_data_are_uptodate = false;
     partition_dimension = new_partition_dimension_;
   }
@@ -236,6 +263,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'initial_partition_origin' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("initial_partition_origin");
     }
     cached_data_are_uptodate = false;
     initial_partition_origin = new_initial_partition_origin_;
@@ -251,6 +281,9 @@ public:
       throw RuntimeError("Value 'subpartition_dimension' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("subpartition_dimension");
+    }
     cached_data_are_uptodate = false;
     subpartition_dimension = new_subpartition_dimension_;
   }
@@ -264,6 +297,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'total_iterations' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("total_iterations");
     }
     cached_data_are_uptodate = false;
     total_iterations = new_total_iterations_;
@@ -279,6 +315,9 @@ public:
       throw RuntimeError("Value 'check_overlapped_walls' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("check_overlapped_walls");
+    }
     cached_data_are_uptodate = false;
     check_overlapped_walls = new_check_overlapped_walls_;
   }
@@ -292,6 +331,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'reaction_class_cleanup_periodicity' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("reaction_class_cleanup_periodicity");
     }
     cached_data_are_uptodate = false;
     reaction_class_cleanup_periodicity = new_reaction_class_cleanup_periodicity_;
@@ -307,6 +349,9 @@ public:
       throw RuntimeError("Value 'species_cleanup_periodicity' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("species_cleanup_periodicity");
+    }
     cached_data_are_uptodate = false;
     species_cleanup_periodicity = new_species_cleanup_periodicity_;
   }
@@ -320,6 +365,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'molecules_order_random_shuffle_periodicity' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("molecules_order_random_shuffle_periodicity");
     }
     cached_data_are_uptodate = false;
     molecules_order_random_shuffle_periodicity = new_molecules_order_random_shuffle_periodicity_;
@@ -335,6 +383,9 @@ public:
       throw RuntimeError("Value 'sort_molecules' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("sort_molecules");
+    }
     cached_data_are_uptodate = false;
     sort_molecules = new_sort_molecules_;
   }
@@ -348,6 +399,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'memory_limit_gb' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("memory_limit_gb");
     }
     cached_data_are_uptodate = false;
     memory_limit_gb = new_memory_limit_gb_;
@@ -363,6 +417,9 @@ public:
       throw RuntimeError("Value 'initial_iteration' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("initial_iteration");
+    }
     cached_data_are_uptodate = false;
     initial_iteration = new_initial_iteration_;
   }
@@ -376,6 +433,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'initial_time' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("initial_time");
     }
     cached_data_are_uptodate = false;
     initial_time = new_initial_time_;
@@ -391,6 +451,9 @@ public:
       throw RuntimeError("Value 'initial_rng_state' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("initial_rng_state");
+    }
     cached_data_are_uptodate = false;
     initial_rng_state = new_initial_rng_state_;
   }
@@ -405,6 +468,9 @@ public:
       throw RuntimeError("Value 'append_to_count_output_data' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("append_to_count_output_data");
+    }
     cached_data_are_uptodate = false;
     append_to_count_output_data = new_append_to_count_output_data_;
   }
@@ -418,6 +484,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'continue_after_sigalrm' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("continue_after_sigalrm");
     }
     cached_data_are_uptodate = false;
     continue_after_sigalrm = new_continue_after_sigalrm_;

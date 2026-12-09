@@ -39,6 +39,8 @@ public:
     fwd_rate_replaced_before_initialize = FLT_UNSET;
     rev_rate_set_before_initialize = false;
     rev_rate_replaced_before_initialize = FLT_UNSET;
+    fwd_values_set_before_initialize = false;
+    fwd_rate_before_sets = FLT_UNSET;
   }
 
   void check_semantics() const override {
@@ -91,6 +93,7 @@ public:
   void set_fwd_rate(const double new_fwd_rate_) override;
   void set_rev_rate(const double new_rev_rate_) override;
   void set_variable_rate(const std::vector<std::vector<double>> new_variable_rate_) override;
+  void set_reactants(const std::vector<std::shared_ptr<Complex>> new_reactants_) override;
 
   // added methods
   bool is_reversible() const {
@@ -117,8 +120,9 @@ public:
 
   // whether fwd_rate or rev_rate was set before Model.initialize() to a value
   // different from the one the first such set replaced; Model.initialize() of a
-  // resumed model warns about these, because molecules restored from a checkpoint
-  // keep their saved unimolecular reaction times
+  // model resumed with Model.checkpointed_molecules warns about these, because
+  // molecules restored from such a checkpoint keep their saved unimolecular
+  // reaction times
   bool fwd_rate_changed_before_initialize() const {
     return fwd_rate_set_before_initialize && fwd_rate != fwd_rate_replaced_before_initialize;
   }
@@ -126,14 +130,37 @@ public:
     return rev_rate_set_before_initialize && rev_rate != rev_rate_replaced_before_initialize;
   }
 
+  // fwd_rate, variable_rate and rev_rate before the first set of each before
+  // Model.initialize(): the values that the constructor gave; the converter builds
+  // the rules of a checkpoint that Model.load_checkpoint() loaded with these, the
+  // checkpoint's rates, and applies the values set since after the restore
+  // (decision 8B of 2026-12-08)
+  double get_fwd_rate_before_sets() const {
+    return fwd_values_set_before_initialize ? fwd_rate_before_sets : fwd_rate;
+  }
+  const std::vector<std::vector<double>>& get_variable_rate_before_sets() const {
+    return fwd_values_set_before_initialize ? variable_rate_before_sets : variable_rate;
+  }
+  double get_rev_rate_before_sets() const {
+    return rev_rate_set_before_initialize ? rev_rate_replaced_before_initialize : rev_rate;
+  }
+
 private:
   void update_reaction_rate(const BNG::rxn_rule_id_t rxn_rule_id, const double new_rate);
+  void record_fwd_values_before_first_set();
 
   // the value replaced by the first set of fwd_rate or rev_rate before Model.initialize()
   bool fwd_rate_set_before_initialize;
   double fwd_rate_replaced_before_initialize;
   bool rev_rate_set_before_initialize;
   double rev_rate_replaced_before_initialize;
+
+  // the values of fwd_rate and variable_rate that the first set of either before
+  // Model.initialize() replaced; a set of one changes the other one's meaning,
+  // see set_variable_rate
+  bool fwd_values_set_before_initialize;
+  double fwd_rate_before_sets;
+  std::vector<std::vector<double>> variable_rate_before_sets;
 };
 
 } // namespace API

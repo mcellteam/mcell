@@ -73,6 +73,9 @@ public:
       throw RuntimeError("Value 'red' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("red");
+    }
     cached_data_are_uptodate = false;
     red = new_red_;
   }
@@ -86,6 +89,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'green' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("green");
     }
     cached_data_are_uptodate = false;
     green = new_green_;
@@ -101,6 +107,9 @@ public:
       throw RuntimeError("Value 'blue' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("blue");
+    }
     cached_data_are_uptodate = false;
     blue = new_blue_;
   }
@@ -115,6 +124,9 @@ public:
       throw RuntimeError("Value 'alpha' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("alpha");
+    }
     cached_data_are_uptodate = false;
     alpha = new_alpha_;
   }
@@ -128,6 +140,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'rgba' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("rgba");
     }
     cached_data_are_uptodate = false;
     rgba = new_rgba_;

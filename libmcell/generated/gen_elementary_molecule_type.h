@@ -81,6 +81,9 @@ public:
       throw RuntimeError("Value 'components' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("components");
+    }
     cached_data_are_uptodate = false;
     components = new_components_;
   }
@@ -94,6 +97,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'diffusion_constant_2d' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("diffusion_constant_2d");
     }
     cached_data_are_uptodate = false;
     diffusion_constant_2d = new_diffusion_constant_2d_;
@@ -109,6 +115,9 @@ public:
       throw RuntimeError("Value 'diffusion_constant_3d' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("diffusion_constant_3d");
+    }
     cached_data_are_uptodate = false;
     diffusion_constant_3d = new_diffusion_constant_3d_;
   }
@@ -122,6 +131,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'custom_time_step' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("custom_time_step");
     }
     cached_data_are_uptodate = false;
     custom_time_step = new_custom_time_step_;
@@ -137,6 +149,9 @@ public:
       throw RuntimeError("Value 'custom_space_step' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("custom_space_step");
+    }
     cached_data_are_uptodate = false;
     custom_space_step = new_custom_space_step_;
   }
@@ -150,6 +165,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'target_only' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("target_only");
     }
     cached_data_are_uptodate = false;
     target_only = new_target_only_;

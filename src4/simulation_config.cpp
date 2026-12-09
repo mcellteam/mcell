@@ -201,4 +201,26 @@ std::string get_default_viz_output_files_prefix(const int seed) {
   return "./viz_data/" + get_seed_dir_name(seed) + "/Scene";
 }
 
+
+std::string replace_seed_dir_name(const std::string& file_name, const int old_seed, const int new_seed) {
+  const std::string old_name = get_seed_dir_name(old_seed);
+  const std::string new_name = get_seed_dir_name(new_seed);
+  const std::string separators = std::string("/") + BNG::PATH_SEPARATOR;
+  std::string res;
+  size_t start = 0;
+  while (start <= file_name.size()) {
+    size_t end = file_name.find_first_of(separators, start);
+    if (end == std::string::npos) {
+      end = file_name.size();
+    }
+    const std::string part = file_name.substr(start, end - start);
+    res += (part == old_name) ? new_name : part;
+    if (end < file_name.size()) {
+      res += file_name[end];
+    }
+    start = end + 1;
+  }
+  return res;
+}
+
 } // namespace MCell

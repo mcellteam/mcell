@@ -12,9 +12,18 @@
 #include "api/count.h"
 
 #include "mol_or_rxn_count_event.h"
+#include "simulation_config.h"
 
 namespace MCell {
 namespace API {
+
+std::string Count::get_file_name_or_default(const int seed) const {
+  if (is_set(file_name)) {
+    return file_name;
+  }
+  return "./react_data/" + get_seed_dir_name(seed) + "/" + name + ".dat";
+}
+
 
 void Count::postprocess_in_ctor() {
   set_all_custom_attributes_to_default();

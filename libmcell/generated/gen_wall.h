@@ -67,6 +67,9 @@ public:
       throw RuntimeError("Value 'geometry_object' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("geometry_object");
+    }
     cached_data_are_uptodate = false;
     geometry_object = new_geometry_object_;
   }
@@ -80,6 +83,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'wall_index' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("wall_index");
     }
     cached_data_are_uptodate = false;
     wall_index = new_wall_index_;
@@ -95,6 +101,9 @@ public:
       throw RuntimeError("Value 'vertices' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("vertices");
+    }
     cached_data_are_uptodate = false;
     vertices = new_vertices_;
   }
@@ -108,6 +117,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'area' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("area");
     }
     cached_data_are_uptodate = false;
     area = new_area_;
@@ -123,6 +135,9 @@ public:
       throw RuntimeError("Value 'unit_normal' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("unit_normal");
+    }
     cached_data_are_uptodate = false;
     unit_normal = new_unit_normal_;
   }
@@ -136,6 +151,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'is_movable' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("is_movable");
     }
     cached_data_are_uptodate = false;
     is_movable = new_is_movable_;

@@ -76,6 +76,9 @@ public:
       throw RuntimeError("Value 'file_name' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("file_name");
+    }
     cached_data_are_uptodate = false;
     file_name = new_file_name_;
   }
@@ -89,6 +92,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'expression' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("expression");
     }
     cached_data_are_uptodate = false;
     expression = new_expression_;
@@ -104,6 +110,9 @@ public:
       throw RuntimeError("Value 'multiplier' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("multiplier");
+    }
     cached_data_are_uptodate = false;
     multiplier = new_multiplier_;
   }
@@ -118,6 +127,9 @@ public:
       throw RuntimeError("Value 'every_n_timesteps' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("every_n_timesteps");
+    }
     cached_data_are_uptodate = false;
     every_n_timesteps = new_every_n_timesteps_;
   }
@@ -131,6 +143,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'output_format' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("output_format");
     }
     cached_data_are_uptodate = false;
     output_format = new_output_format_;

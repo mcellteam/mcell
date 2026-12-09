@@ -61,6 +61,19 @@ public:
     cached_data_are_uptodate = false;
     continue_after_sigalrm = new_continue_after_sigalrm_;
   }
+
+  // a resumed model keeps the checkpoint's time step and surface grid density:
+  // the restored times count in its time steps, and the restored positions are in
+  // the length unit that the grid density gives (decision 1A of 2026-12-08)
+  void set_time_step(const double new_time_step_) override {
+    error_if_in_loaded_checkpoint(NAME_TIME_STEP);
+    GenConfig::set_time_step(new_time_step_);
+  }
+
+  void set_surface_grid_density(const double new_surface_grid_density_) override {
+    error_if_in_loaded_checkpoint(NAME_SURFACE_GRID_DENSITY);
+    GenConfig::set_surface_grid_density(new_surface_grid_density_);
+  }
 };
 
 } // namespace API

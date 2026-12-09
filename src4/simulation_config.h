@@ -149,6 +149,11 @@ std::string get_run_report_file_name(const int seed);
 // the prefix of a VizOutput's files when it sets none
 std::string get_default_viz_output_files_prefix(const int seed);
 
+// file_name with each folder or name in it that is get_seed_dir_name(old_seed)
+// replaced by get_seed_dir_name(new_seed): a run resumed with another seed than
+// its checkpoint's writes the checkpoint's outputs into the new seed's folders
+std::string replace_seed_dir_name(const std::string& file_name, const int old_seed, const int new_seed);
+
 } // namespace MCell
 
 #endif // SRC4_SIMULATION_CONFIG_H_

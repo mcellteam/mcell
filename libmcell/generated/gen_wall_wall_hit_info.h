@@ -63,6 +63,9 @@ public:
       throw RuntimeError("Value 'wall1' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("wall1");
+    }
     cached_data_are_uptodate = false;
     wall1 = new_wall1_;
   }
@@ -76,6 +79,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'wall2' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("wall2");
     }
     cached_data_are_uptodate = false;
     wall2 = new_wall2_;

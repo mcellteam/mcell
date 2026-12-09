@@ -97,6 +97,9 @@ public:
       throw RuntimeError("Value 'pos' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("pos");
+    }
     cached_data_are_uptodate = false;
     pos = new_pos_;
   }
@@ -110,6 +113,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'orientation' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("orientation");
     }
     cached_data_are_uptodate = false;
     orientation = new_orientation_;
@@ -125,6 +131,9 @@ public:
       throw RuntimeError("Value 'geometry_object' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("geometry_object");
+    }
     cached_data_are_uptodate = false;
     geometry_object = new_geometry_object_;
   }
@@ -139,6 +148,9 @@ public:
       throw RuntimeError("Value 'wall_index' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("wall_index");
+    }
     cached_data_are_uptodate = false;
     wall_index = new_wall_index_;
   }
@@ -152,6 +164,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'grid_tile_index' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("grid_tile_index");
     }
     cached_data_are_uptodate = false;
     grid_tile_index = new_grid_tile_index_;

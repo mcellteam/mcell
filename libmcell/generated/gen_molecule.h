@@ -69,6 +69,9 @@ public:
       throw RuntimeError("Value 'id' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("id");
+    }
     cached_data_are_uptodate = false;
     id = new_id_;
   }
@@ -82,6 +85,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'type' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("type");
     }
     cached_data_are_uptodate = false;
     type = new_type_;
@@ -97,6 +103,9 @@ public:
       throw RuntimeError("Value 'species_id' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("species_id");
+    }
     cached_data_are_uptodate = false;
     species_id = new_species_id_;
   }
@@ -110,6 +119,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'pos3d' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("pos3d");
     }
     cached_data_are_uptodate = false;
     pos3d = new_pos3d_;
@@ -125,6 +137,9 @@ public:
       throw RuntimeError("Value 'orientation' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("orientation");
+    }
     cached_data_are_uptodate = false;
     orientation = new_orientation_;
   }
@@ -138,6 +153,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'pos2d' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("pos2d");
     }
     cached_data_are_uptodate = false;
     pos2d = new_pos2d_;
@@ -153,6 +171,9 @@ public:
       throw RuntimeError("Value 'geometry_object' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("geometry_object");
+    }
     cached_data_are_uptodate = false;
     geometry_object = new_geometry_object_;
   }
@@ -166,6 +187,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'wall_index' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("wall_index");
     }
     cached_data_are_uptodate = false;
     wall_index = new_wall_index_;

@@ -73,6 +73,9 @@ public:
       throw RuntimeError("Value 'release_interval' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("release_interval");
+    }
     cached_data_are_uptodate = false;
     release_interval = new_release_interval_;
   }
@@ -86,6 +89,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'train_duration' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("train_duration");
     }
     cached_data_are_uptodate = false;
     train_duration = new_train_duration_;
@@ -101,6 +107,9 @@ public:
       throw RuntimeError("Value 'train_interval' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("train_interval");
+    }
     cached_data_are_uptodate = false;
     train_interval = new_train_interval_;
   }
@@ -114,6 +123,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'number_of_trains' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("number_of_trains");
     }
     cached_data_are_uptodate = false;
     number_of_trains = new_number_of_trains_;

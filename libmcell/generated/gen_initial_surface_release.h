@@ -70,6 +70,9 @@ public:
       throw RuntimeError("Value 'complex' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("complex");
+    }
     cached_data_are_uptodate = false;
     complex = new_complex_;
   }
@@ -84,6 +87,9 @@ public:
       throw RuntimeError("Value 'number_to_release' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("number_to_release");
+    }
     cached_data_are_uptodate = false;
     number_to_release = new_number_to_release_;
   }
@@ -97,6 +103,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'density' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("density");
     }
     cached_data_are_uptodate = false;
     density = new_density_;

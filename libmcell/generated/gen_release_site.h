@@ -97,6 +97,9 @@ public:
       throw RuntimeError("Value 'complex' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("complex");
+    }
     cached_data_are_uptodate = false;
     complex = new_complex_;
   }
@@ -110,6 +113,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'molecule_list' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("molecule_list");
     }
     cached_data_are_uptodate = false;
     molecule_list = new_molecule_list_;
@@ -125,6 +131,9 @@ public:
       throw RuntimeError("Value 'release_time' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("release_time");
+    }
     cached_data_are_uptodate = false;
     release_time = new_release_time_;
   }
@@ -138,6 +147,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'release_pattern' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("release_pattern");
     }
     cached_data_are_uptodate = false;
     release_pattern = new_release_pattern_;
@@ -153,6 +165,9 @@ public:
       throw RuntimeError("Value 'shape' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("shape");
+    }
     cached_data_are_uptodate = false;
     shape = new_shape_;
   }
@@ -166,6 +181,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'region' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("region");
     }
     cached_data_are_uptodate = false;
     region = new_region_;
@@ -181,6 +199,9 @@ public:
       throw RuntimeError("Value 'location' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("location");
+    }
     cached_data_are_uptodate = false;
     location = new_location_;
   }
@@ -194,6 +215,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'site_diameter' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("site_diameter");
     }
     cached_data_are_uptodate = false;
     site_diameter = new_site_diameter_;
@@ -209,6 +233,9 @@ public:
       throw RuntimeError("Value 'site_radius' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("site_radius");
+    }
     cached_data_are_uptodate = false;
     site_radius = new_site_radius_;
   }
@@ -222,6 +249,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'number_to_release' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("number_to_release");
     }
     cached_data_are_uptodate = false;
     number_to_release = new_number_to_release_;
@@ -237,6 +267,9 @@ public:
       throw RuntimeError("Value 'density' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("density");
+    }
     cached_data_are_uptodate = false;
     density = new_density_;
   }
@@ -251,6 +284,9 @@ public:
       throw RuntimeError("Value 'concentration' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("concentration");
+    }
     cached_data_are_uptodate = false;
     concentration = new_concentration_;
   }
@@ -264,6 +300,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'release_probability' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("release_probability");
     }
     cached_data_are_uptodate = false;
     release_probability = new_release_probability_;

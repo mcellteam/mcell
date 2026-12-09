@@ -433,97 +433,111 @@ void MCell4Converter::convert_elementary_molecule_types() {
 
 
 void MCell4Converter::convert_species() {
+  // on a model that loaded a checkpoint, the species that load_checkpoint didn't
+  // find in it are converted after the restore, so that their IDs come after
+  // the saved ones (decision 10B of 2026-12-08); the superclasses, which
+  // initialize() adds, are the checkpoint's
+  const bool resuming = model->get_checkpoint_state() != nullptr;
   for (std::shared_ptr<API::Species>& s: model->species) {
-    BNG::Species new_species(world->bng_engine.get_data());
-    new_species.name = s->name;
-
-    if (is_set(s->diffusion_constant_3d)) {
-      new_species.D = s->diffusion_constant_3d;
-      new_species.set_is_vol();
-    }
-    else if (is_set(s->diffusion_constant_2d)) {
-      new_species.D = s->diffusion_constant_2d;
-      new_species.set_is_surf();
-    }
-    else if (BNG::is_species_superclass(new_species.name)) {
-      // these values are not really used, they are initialized for comparisons
-      new_species.D = 0;
-      new_species.space_step = 0;
-      new_species.time_step = 0;
-    }
-    else {
-      // this is a declaration of a possibly complex molecule, all used elementary molecules must be defined
-
-      if (is_set(s->custom_time_step) || is_set(s->custom_space_step)) {
-        throw ValueError("Species declaration " + new_species.name + " must not use " +
-            NAME_CUSTOM_TIME_STEP + " nor " + NAME_CUSTOM_SPACE_STEP + " because it is derived from " +
-            "its elementary molecule types."
-        );
-      }
-
-      BNG::Cplx bng_cplx(&world->bng_engine.get_data());
-      new_species.elem_mols = bng_converter.convert_complex(*s, false, false).elem_mols;
-
-      new_species.finalize_species(world->config);
-
-      if (!new_species.is_fully_qualified()) {
-        throw ValueError("Species declaration " + new_species.name + " must use a fully qualified BNGL string for initialization.");
-      }
-
-      // check that all used elementary molecule types have their diffusion constant specified
-      for (const BNG::ElemMol& em: new_species.elem_mols) {
-        const BNG::ElemMolType& emt = world->bng_engine.get_data().get_elem_mol_type(em.elem_mol_type_id);
-
-        if (emt.D == FLT_INVALID) {
-          throw ValueError(S("Neither ") + NAME_DIFFUSION_CONSTANT_2D + " nor " +
-              NAME_DIFFUSION_CONSTANT_3D + " was set for an elementary molecule " + emt.name +
-              " used in " + NAME_CLASS_SPECIES + " " + s->to_bngl_str() + ".");
-        }
-      }
-
-      // register and remember which species we created
-      species_id_t new_species_id = world->get_all_species().find_or_add(new_species);
-      s->species_id = new_species_id;
-
-      // we completely converted this declaration
+    if (resuming && !BNG::is_species_superclass(s->name) && !model->is_checkpoint_species(s)) {
+      deferred_species.push_back(s);
       continue;
     }
-	
-    new_species.set_flag(BNG::SPECIES_MOL_FLAG_TARGET_ONLY, s->target_only); // default is false
+    convert_species(*s);
+  }
+}
 
-    // FIXME: the MolType below is created correctly only for simple species
-    release_assert(s->elementary_molecules.size() <= 1 && "TODO: Complex species");
-    for (auto& mi: s->elementary_molecules) {
-      release_assert(mi->components.empty());
+
+void MCell4Converter::convert_species(API::Species& species) {
+  API::Species* s = &species;
+  BNG::Species new_species(world->bng_engine.get_data());
+  new_species.name = s->name;
+
+  if (is_set(s->diffusion_constant_3d)) {
+    new_species.D = s->diffusion_constant_3d;
+    new_species.set_is_vol();
+  }
+  else if (is_set(s->diffusion_constant_2d)) {
+    new_species.D = s->diffusion_constant_2d;
+    new_species.set_is_surf();
+  }
+  else if (BNG::is_species_superclass(new_species.name)) {
+    // these values are not really used, they are initialized for comparisons
+    new_species.D = 0;
+    new_species.space_step = 0;
+    new_species.time_step = 0;
+  }
+  else {
+    // this is a declaration of a possibly complex molecule, all used elementary molecules must be defined
+
+    if (is_set(s->custom_time_step) || is_set(s->custom_space_step)) {
+      throw ValueError("Species declaration " + new_species.name + " must not use " +
+          NAME_CUSTOM_TIME_STEP + " nor " + NAME_CUSTOM_SPACE_STEP + " because it is derived from " +
+          "its elementary molecule types."
+      );
     }
 
-    // find elementary molecule type for our species
-    // must exist because it was added in Subsystem::unify_and_register_elementary_molecule_types
-    BNG::elem_mol_type_id_t mol_type_id = world->bng_engine.get_data().find_elem_mol_type_id(s->name);
-    release_assert(mol_type_id != BNG::ELEM_MOL_TYPE_ID_INVALID);
-
-    BNG::ElemMol mol_inst;
-    mol_inst.elem_mol_type_id = mol_type_id;
-
-    new_species.elem_mols.push_back(mol_inst);
+    BNG::Cplx bng_cplx(&world->bng_engine.get_data());
+    new_species.elem_mols = bng_converter.convert_complex(*s, false, false).elem_mols;
 
     new_species.finalize_species(world->config);
-    species_id_t new_species_id = world->get_all_species().find_or_add(new_species);
 
-    // remember which species we created
+    if (!new_species.is_fully_qualified()) {
+      throw ValueError("Species declaration " + new_species.name + " must use a fully qualified BNGL string for initialization.");
+    }
+
+    // check that all used elementary molecule types have their diffusion constant specified
+    for (const BNG::ElemMol& em: new_species.elem_mols) {
+      const BNG::ElemMolType& emt = world->bng_engine.get_data().get_elem_mol_type(em.elem_mol_type_id);
+
+      if (emt.D == FLT_INVALID) {
+        throw ValueError(S("Neither ") + NAME_DIFFUSION_CONSTANT_2D + " nor " +
+            NAME_DIFFUSION_CONSTANT_3D + " was set for an elementary molecule " + emt.name +
+            " used in " + NAME_CLASS_SPECIES + " " + s->to_bngl_str() + ".");
+      }
+    }
+
+    // register and remember which species we created
+    species_id_t new_species_id = world->get_all_species().find_or_add(new_species);
     s->species_id = new_species_id;
 
-    // and also set superclass id for container if needed
-    if (new_species.name == ALL_MOLECULES) {
-      world->get_all_species().set_all_molecules_ids(new_species_id, mol_type_id);
-    }
-    else if (new_species.name == ALL_VOLUME_MOLECULES) {
-      world->get_all_species().set_all_volume_molecules_ids(new_species_id, mol_type_id);
-    }
-    else if (new_species.name == ALL_SURFACE_MOLECULES) {
-      world->get_all_species().set_all_surface_molecules_ids(new_species_id, mol_type_id);
-    }
+    // we completely converted this declaration
+    return;
+  }
+	
+  new_species.set_flag(BNG::SPECIES_MOL_FLAG_TARGET_ONLY, s->target_only); // default is false
 
+  // FIXME: the MolType below is created correctly only for simple species
+  release_assert(s->elementary_molecules.size() <= 1 && "TODO: Complex species");
+  for (auto& mi: s->elementary_molecules) {
+    release_assert(mi->components.empty());
+  }
+
+  // find elementary molecule type for our species
+  // must exist because it was added in Subsystem::unify_and_register_elementary_molecule_types
+  BNG::elem_mol_type_id_t mol_type_id = world->bng_engine.get_data().find_elem_mol_type_id(s->name);
+  release_assert(mol_type_id != BNG::ELEM_MOL_TYPE_ID_INVALID);
+
+  BNG::ElemMol mol_inst;
+  mol_inst.elem_mol_type_id = mol_type_id;
+
+  new_species.elem_mols.push_back(mol_inst);
+
+  new_species.finalize_species(world->config);
+  species_id_t new_species_id = world->get_all_species().find_or_add(new_species);
+
+  // remember which species we created
+  s->species_id = new_species_id;
+
+  // and also set superclass id for container if needed
+  if (new_species.name == ALL_MOLECULES) {
+    world->get_all_species().set_all_molecules_ids(new_species_id, mol_type_id);
+  }
+  else if (new_species.name == ALL_VOLUME_MOLECULES) {
+    world->get_all_species().set_all_volume_molecules_ids(new_species_id, mol_type_id);
+  }
+  else if (new_species.name == ALL_SURFACE_MOLECULES) {
+    world->get_all_species().set_all_surface_molecules_ids(new_species_id, mol_type_id);
   }
 }
 
@@ -654,29 +668,49 @@ void MCell4Converter::check_intermembrane_surface_reaction(const BNG::RxnRule& r
 }
 
 
+// a table of variable rates, [time, rate] pairs, with times in internal units
+static small_vector<BNG::RxnRateInfo> convert_variable_rates(
+    const std::vector<std::vector<double>>& variable_rate, const double time_unit) {
+  small_vector<BNG::RxnRateInfo> res;
+  for (const std::vector<double>& time_and_rate: variable_rate) {
+    assert(time_and_rate.size() == 2);
+    BNG::RxnRateInfo info;
+    info.time = time_and_rate[0] / time_unit;
+    info.rate_constant = time_and_rate[1];
+    res.push_back(info);
+  }
+  return res;
+}
+
+
 void MCell4Converter::convert_rxns() {
   BNG::BNGData& bng_data = world->bng_engine.get_data();
 
-  for (std::shared_ptr<API::ReactionRule>& r: model->reaction_rules) {
+  // on a model that loaded a checkpoint, the checkpoint's rules are built with
+  // its rates, the values before the first set, so that the restore finds them
+  // as the run that saved it left them; apply_rate_changes_and_new_rules applies
+  // the values set since after the restore (decision 8B of 2026-12-08)
+  const bool resuming = model->get_checkpoint_state() != nullptr;
 
-    bool is_reversible = is_set(r->rev_rate);
+  for (std::shared_ptr<API::ReactionRule>& r: model->reaction_rules) {
+    const bool checkpoint_rule = resuming && model->is_checkpoint_reaction_rule(r);
+    const double fwd_rate = checkpoint_rule ? r->get_fwd_rate_before_sets() : r->fwd_rate;
+    const std::vector<std::vector<double>>& variable_rate =
+        checkpoint_rule ? r->get_variable_rate_before_sets() : r->variable_rate;
+    const double rev_rate = checkpoint_rule ? r->get_rev_rate_before_sets() : r->rev_rate;
+
+    bool is_reversible = is_set(rev_rate);
 
     BNG::RxnRule rxn(&bng_data);
 
     rxn.type = BNG::RxnType::Standard;
 
-    if (is_set(r->fwd_rate)) {
-      rxn.base_rate_constant = r->fwd_rate;
+    if (is_set(fwd_rate)) {
+      rxn.base_rate_constant = fwd_rate;
     }
     else {
-      assert(!r->variable_rate.empty());
-      for (auto& time_and_rate: r->variable_rate) {
-        assert(time_and_rate.size() == 2);
-        BNG::RxnRateInfo info;
-        info.time = time_and_rate[0] / world->config.time_unit;
-        info.rate_constant = time_and_rate[1];
-        rxn.base_variable_rates.push_back(info);
-      }
+      assert(!variable_rate.empty());
+      rxn.base_variable_rates = convert_variable_rates(variable_rate, world->config.time_unit);
       rxn.update_variable_rxn_rate(0, nullptr);
     }
 
@@ -720,7 +754,7 @@ void MCell4Converter::convert_rxns() {
     BNG::RxnRule rxn_rev(&bng_data);
     if (is_reversible) {
       rxn_rev.type = BNG::RxnType::Standard;
-      rxn_rev.base_rate_constant = r->rev_rate;
+      rxn_rev.base_rate_constant = rev_rate;
       rxn_rev.reactants = rxn.products;
       rxn_rev.products = rxn.reactants;
 
@@ -1485,14 +1519,25 @@ MCell::ReleaseEvent* MCell4Converter::convert_single_release_event(
 
 
 void MCell4Converter::convert_release_events() {
-
+  // on a model that loaded a checkpoint, the release sites that load_checkpoint
+  // didn't find in it, or that name other species than they did then, are converted after
+  // the restore (decision 10B of 2026-12-08)
+  const bool resuming = model->get_checkpoint_state() != nullptr;
   for (std::shared_ptr<API::ReleaseSite>& r: model->release_sites) {
-    MCell::ReleaseEvent* rel_event = convert_single_release_event(r);
-
-    // schedule it
-    rel_event->update_event_time_for_next_scheduled_time();
-    world->scheduler.schedule_event(rel_event);
+    if (resuming && !model->is_unchanged_checkpoint_release_site(r)) {
+      deferred_release_sites.push_back(r);
+      continue;
+    }
+    world->scheduler.schedule_event(convert_release_event(r));
   }
+}
+
+
+// to be scheduled by the caller
+MCell::ReleaseEvent* MCell4Converter::convert_release_event(const std::shared_ptr<API::ReleaseSite>& r) {
+  MCell::ReleaseEvent* rel_event = convert_single_release_event(r);
+  rel_event->update_event_time_for_next_scheduled_time();
+  return rel_event;
 }
 
 
@@ -1668,9 +1713,7 @@ void MCell4Converter::convert_mol_or_rxn_count_events_and_init_counting_flags() 
     std::shared_ptr<API::Count>& c = model->counts[i];
 
     // set default file_name if not set
-    if (!is_set(c->file_name)) {
-      c->file_name = "./react_data/" + get_seed_dir_name(model->config.seed) + "/" + c->name + ".dat";
-    }
+    c->file_name = c->get_file_name_or_default(model->config.seed);
 
     if (c->output_format == CountOutputFormat::AUTOMATIC_FROM_EXTENSION) {
       throw RuntimeError(S(NAME_CLASS_COUNT) + "'s " + NAME_OUTPUT_FORMAT + " must not be " +
@@ -1776,30 +1819,45 @@ void MCell4Converter::convert_mol_or_rxn_count_events_and_init_counting_flags() 
 
 
 void MCell4Converter::convert_viz_output_events() {
+  // on a model that loaded a checkpoint, the visualization outputs that
+  // load_checkpoint didn't find in it, or that name other species than they did then, are
+  // converted after the restore (decision 10B of 2026-12-08)
+  const bool resuming = model->get_checkpoint_state() != nullptr;
   for (std::shared_ptr<API::VizOutput>& v: model->viz_outputs) {
-    MCell::VizOutputEvent* viz_event = new VizOutputEvent(world);
-
-    viz_event->event_time = 0.0;
-    viz_event->periodicity_interval = round_f(v->every_n_timesteps + EPS);
-    viz_event->viz_mode = convert_viz_mode(v->mode);
-
-    if (!is_set(v->output_files_prefix)) {
-      v->output_files_prefix = get_default_viz_output_files_prefix(model->config.seed);
+    if (resuming && !model->is_unchanged_checkpoint_viz_output(v)) {
+      deferred_viz_outputs.push_back(v);
+      continue;
     }
-    viz_event->file_prefix_name = v->output_files_prefix;
-
-    if (is_set(v->species_list)) {
-      for (std::shared_ptr<API::Species>& s: v->species_list) {
-        viz_event->species_ids_to_visualize.insert(
-            get_species_id(*s, NAME_CLASS_VIZ_OUTPUT, NAME_SPECIES_LIST));
-      }
-    }
-    else {
-      viz_event->visualize_all_species = true;
-    }
-
-    world->scheduler.schedule_event(viz_event);
+    world->scheduler.schedule_event(convert_viz_output_event(*v));
   }
+}
+
+
+// to be scheduled by the caller
+MCell::VizOutputEvent* MCell4Converter::convert_viz_output_event(API::VizOutput& viz_output) {
+  API::VizOutput* v = &viz_output;
+  MCell::VizOutputEvent* viz_event = new VizOutputEvent(world);
+
+  viz_event->event_time = 0.0;
+  viz_event->periodicity_interval = round_f(v->every_n_timesteps + EPS);
+  viz_event->viz_mode = convert_viz_mode(v->mode);
+
+  if (!is_set(v->output_files_prefix)) {
+    v->output_files_prefix = get_default_viz_output_files_prefix(model->config.seed);
+  }
+  viz_event->file_prefix_name = v->output_files_prefix;
+
+  if (is_set(v->species_list)) {
+    for (std::shared_ptr<API::Species>& s: v->species_list) {
+      viz_event->species_ids_to_visualize.insert(
+          get_species_id(*s, NAME_CLASS_VIZ_OUTPUT, NAME_SPECIES_LIST));
+    }
+  }
+  else {
+    viz_event->visualize_all_species = true;
+  }
+
+  return viz_event;
 }
 
 
@@ -1848,6 +1906,10 @@ void MCell4Converter::convert_after_init() {
     // Model::initialize refuses Config.initial_rng_state and Model.checkpointed_molecules
     // together with Model.load_checkpoint
     restore_checkpoint_state(*checkpoint_state);
+    // the changes made before initialize(), as changes after it would reach the
+    // restored state; they draw no random numbers
+    apply_rate_changes_and_new_rules();
+    convert_deferred_objects();
   }
   else {
     convert_rng_state();
@@ -2016,13 +2078,22 @@ void MCell4Converter::restore_checkpoint_state(CheckpointStateReader& reader) {
   const std::vector<counted_volume_index_t> counted_volume_indices =
       restore_checkpoint_counted_volumes(reader, object_indices);
 
-  restore_checkpoint_variable_rates(reader);
+  restore_checkpoint_rates(reader);
   restore_checkpoint_molecules(reader, object_indices, counted_volume_indices);
   restore_checkpoint_count_totals(reader);
 
-  // last, adding molecules must not draw from them
-  copy_rng_from_checkpoint(state.rng, world->rng);
-  copy_rng_from_checkpoint(state.aux_rng, p.aux_rng);
+  // last, adding molecules must not draw from them; with another seed than the
+  // checkpoint's, they start from it as in a run from the start (decision 13A
+  // of 2026-12-08), and the restored molecules' unimolecular reaction times,
+  // which were drawn with the checkpoint's seed, are drawn again at each
+  // molecule's next step (decision 5B of the third round of 2026-12-08)
+  if (state.seed == world->config.initial_seed) {
+    copy_rng_from_checkpoint(state.rng, world->rng);
+    copy_rng_from_checkpoint(state.aux_rng, p.aux_rng);
+  }
+  else {
+    world->reset_unimol_rxn_times_of_all_molecules();
+  }
 }
 
 
@@ -2179,31 +2250,36 @@ std::vector<counted_volume_index_t> MCell4Converter::restore_checkpoint_counted_
 }
 
 
-void MCell4Converter::restore_checkpoint_variable_rates(const CheckpointStateReader& reader) {
+// the positions in the tables of variable rates of the checkpoint's rules, which
+// convert_rxns built with the checkpoint's tables; their BNG rules have the
+// numbers they had in the run that saved it (Model::check_reaction_rules_for_resume);
+// rules added after load_checkpoint come after them, their tables start at the
+// resume time
+void MCell4Converter::restore_checkpoint_rates(const CheckpointStateReader& reader) {
   const CheckpointState& state = reader.get_state();
   BNG::RxnContainer& all_rxns = world->get_all_rxns();
-  const std::vector<BNG::RxnRule*>& rxns = all_rxns.get_rxn_rules_vector();
 
-  size_t num_with_variable_rates = 0;
-  for (const BNG::RxnRule* rxn: rxns) {
-    if (!rxn->base_variable_rates.empty()) {
-      num_with_variable_rates++;
+  std::set<BNG::rxn_rule_id_t> with_tables;
+  for (const std::shared_ptr<API::ReactionRule>& r: model->reaction_rules) {
+    if (model->is_checkpoint_reaction_rule(r) && !all_rxns.get(r->fwd_rxn_rule_id)->base_variable_rates.empty()) {
+      with_tables.insert(r->fwd_rxn_rule_id);
     }
   }
-  if (num_with_variable_rates != state.variable_rates.size()) {
+  if (with_tables.size() != state.variable_rates.size()) {
     checkpoint_mismatch(reader, "it has " + to_string(state.variable_rates.size()) +
-        " reactions with variable rates and the model has " + to_string(num_with_variable_rates));
+        " reactions with variable rates and the model has " + to_string(with_tables.size()));
   }
 
   for (const CheckpointVariableRate& vr: state.variable_rates) {
-    if (vr.rxn_rule_id >= rxns.size() || rxns[vr.rxn_rule_id]->base_variable_rates.size() != vr.num_entries) {
+    if (with_tables.count(vr.rxn_rule_id) == 0 ||
+        all_rxns.get(vr.rxn_rule_id)->base_variable_rates.size() != vr.num_entries) {
       checkpoint_mismatch(reader, "the model has no reaction with ID " + to_string(vr.rxn_rule_id) +
           " and a table of " + to_string(vr.num_entries) + " variable rates");
     }
     if (vr.next_index > vr.num_entries) {
       checkpoint_damaged(reader, "a position in a table of variable rates is past its end");
     }
-    rxns[vr.rxn_rule_id]->restore_variable_rate_state(vr.next_index, vr.rate_constant);
+    all_rxns.get(vr.rxn_rule_id)->restore_variable_rate_state(vr.next_index, vr.rate_constant);
   }
 }
 
@@ -2219,6 +2295,8 @@ void MCell4Converter::restore_checkpoint_molecules(
 
   // releases before the resume time were skipped
   release_assert(p.get_molecules().empty() && "No molecules may exist before a checkpoint's are added");
+
+  const double resume_time = world->config.get_simulation_start_time();
 
   // the file is read in parts, so that a large one needs little memory
   const size_t MOLECULES_PER_PART = 65536;
@@ -2250,6 +2328,13 @@ void MCell4Converter::restore_checkpoint_molecules(
       m.diffusion_time = cm.diffusion_time;
       m.unimol_rxn_time = cm.unimol_rxn_time;
       m.birthday = cm.birthday;
+      // its species could not diffuse at the save, so its next step time was its
+      // reaction time or none; when its species can diffuse now, it takes its
+      // first step at the resume time
+      if (!is_defunct && (cm.checkpoint_flags & CheckpointMolecule::NOT_DIFFUSING_AT_SAVE) != 0 &&
+          all_species.get(cm.species_id).can_diffuse()) {
+        m.diffusion_time = resume_time;
+      }
 
       if (is_vol) {
         m.reset_vol_data();
@@ -2279,11 +2364,12 @@ void MCell4Converter::restore_checkpoint_molecules(
           if (!p.in_this_partition(m.v.pos)) {
             checkpoint_mismatch(reader, "volume molecule " + to_string(cm.id) + " is outside the partition");
           }
-          // computes the subpartition and adds the molecule to the reactant maps
+          // computes the subpartition from the position, with the model's partition
+          // sizes (decision 6A of 2026-12-08), and adds the molecule to the reactant maps
           const MCell::Molecule& added = p.add_volume_molecule(m);
-          if (added.v.subpart_index != cm.subpart_or_tile_index || added.species_id != cm.species_id) {
+          if (added.species_id != cm.species_id) {
             checkpoint_mismatch(reader, "volume molecule " + to_string(cm.id) +
-                " gets another subpartition or compartment in the model");
+                " gets another compartment in the model");
           }
         }
       }
@@ -2323,32 +2409,43 @@ void MCell4Converter::restore_checkpoint_molecules(
     }
   }
 
-  // the order in which molecules are simulated: the molecules that need to be
-  // scheduled, which adding them listed, and defunct molecules that the next
-  // defragmentation removes
+  // the order in which molecules are simulated: the saved order, with defunct
+  // molecules that the next defragmentation removes, without the molecules that
+  // need not be scheduled any more; then the molecules that need to be scheduled
+  // now and were not in it, in the order of their IDs, with the resume time as
+  // their next step time, as new molecules join the order during a run
+  // (decision 11A of 2026-12-08); adding the molecules listed those that need to
+  // be scheduled
   std::vector<bool> in_saved_order(state.next_molecule_id, false);
-  size_t num_live_in_saved_order = 0;
   for (const uint32_t id: state.schedulable_molecule_ids) {
     if (id >= state.next_molecule_id || !used_ids[id] || in_saved_order[id]) {
       checkpoint_damaged(reader, "the order in which molecules are simulated lists molecule ID " +
           to_string(id) + ", which is not a molecule or is listed twice");
     }
     in_saved_order[id] = true;
-    if (!p.get_m(id).is_defunct()) {
-      num_live_in_saved_order++;
-    }
   }
-  const std::vector<molecule_id_t>& added_order = p.get_schedulable_molecule_ids();
-  for (const molecule_id_t id: added_order) {
+  std::vector<bool> to_schedule(state.next_molecule_id, false);
+  std::vector<molecule_id_t> not_in_saved_order;
+  for (const molecule_id_t id: p.get_schedulable_molecule_ids()) {
+    to_schedule[id] = true;
     if (!in_saved_order[id]) {
-      checkpoint_mismatch(reader, "molecule " + to_string(id) +
-          ", which needs to be scheduled, is missing from the order in which molecules are simulated");
+      not_in_saved_order.push_back(id);
     }
   }
-  if (num_live_in_saved_order != added_order.size()) {
-    checkpoint_mismatch(reader, "the order in which molecules are simulated lists molecules that need not be scheduled");
+  std::sort(not_in_saved_order.begin(), not_in_saved_order.end());
+
+  std::vector<molecule_id_t> order;
+  order.reserve(state.schedulable_molecule_ids.size() + not_in_saved_order.size());
+  for (const uint32_t id: state.schedulable_molecule_ids) {
+    if (to_schedule[id] || p.get_m(id).is_defunct()) {
+      order.push_back(id);
+    }
   }
-  p.restore_molecule_order_from_checkpoint(state.next_molecule_id, state.schedulable_molecule_ids);
+  for (const molecule_id_t id: not_in_saved_order) {
+    p.get_m(id).diffusion_time = resume_time;
+    order.push_back(id);
+  }
+  p.restore_molecule_order_from_checkpoint(state.next_molecule_id, order);
 
   // the pairs of surface molecules that bind walls together, as they were, also
   // those of defunct molecules
@@ -2367,20 +2464,24 @@ void MCell4Converter::restore_checkpoint_molecules(
 
 
 // counts are matched by their position in Model.counts, because their names are
-// optional and need not be unique
+// optional and need not be unique; counts past the checkpoint's are new and
+// count reactions from the resume time (decision 9A of 2026-12-08)
 void MCell4Converter::restore_checkpoint_count_totals(const CheckpointStateReader& reader) {
   const CheckpointState& state = reader.get_state();
 
-  if (state.counts.size() != model->counts.size()) {
+  if (state.counts.size() > model->counts.size()) {
     checkpoint_mismatch(reader, "it has " + to_string(state.counts.size()) +
         " counts and the model has " + to_string(model->counts.size()));
   }
   for (size_t i = 0; i < state.counts.size(); i++) {
     const CheckpointCount& cc = state.counts[i];
     const std::shared_ptr<API::Count>& count = model->counts[i];
-    if (cc.name != count->name || cc.file_name != count->file_name) {
+    // in the folders of the seed of the resumed run, see Model::initialize
+    const std::string file_name =
+        replace_seed_dir_name(cc.file_name, static_cast<int>(state.seed), static_cast<int>(world->config.initial_seed));
+    if (cc.name != count->name || file_name != count->file_name) {
       checkpoint_mismatch(reader, "its count " + to_string(i) + " is " + cc.name + " with file " +
-          cc.file_name + " and the model's is " + count->name + " with file " + count->file_name);
+          file_name + " and the model's is " + count->name + " with file " + count->file_name);
     }
     if (!cc.has_reaction_total) {
       continue;
@@ -2391,6 +2492,105 @@ void MCell4Converter::restore_checkpoint_count_totals(const CheckpointStateReade
     }
     // compute_counts adds it before the count's multiplier
     items[0].terms[0].initial_reactions_count = cc.reaction_total;
+  }
+}
+
+// the rates set before initialize() reach the restored molecules as a set after
+// initialize() does, through update_rxn_rate and reset_unimol_rxn_times
+// (decision 8B of 2026-12-08); a rule added after load_checkpoint resets the
+// reaction times of the restored molecules that its unimolecular reactions
+// apply to (9A)
+void MCell4Converter::apply_rate_changes_and_new_rules() {
+  BNG::RxnContainer& all_rxns = world->get_all_rxns();
+  for (const std::shared_ptr<API::ReactionRule>& r: model->reaction_rules) {
+    if (!model->is_checkpoint_reaction_rule(r)) {
+      for (const BNG::rxn_rule_id_t id: {r->fwd_rxn_rule_id, r->rev_rxn_rule_id}) {
+        if (id != BNG::RXN_RULE_ID_INVALID && all_rxns.get(id)->is_unimol()) {
+          world->reset_unimol_rxn_times(id);
+        }
+      }
+      continue;
+    }
+
+    if (r->fwd_rate != r->get_fwd_rate_before_sets() ||
+        r->variable_rate != r->get_variable_rate_before_sets()) {
+      apply_fwd_rate_change(*r);
+    }
+    if (r->rev_rxn_rule_id != BNG::RXN_RULE_ID_INVALID && r->rev_rate != r->get_rev_rate_before_sets()) {
+      BNG::RxnRule* rxn = all_rxns.get(r->rev_rxn_rule_id);
+      if (rxn->update_rxn_rate(r->rev_rate) && rxn->is_unimol()) {
+        world->reset_unimol_rxn_times(r->rev_rxn_rule_id);
+      }
+    }
+  }
+}
+
+
+// the entries of a table of variable rates after its position
+static std::vector<std::pair<double, double>> get_later_variable_rates(const BNG::RxnRule& rxn) {
+  std::vector<std::pair<double, double>> res;
+  for (size_t i = rxn.get_next_variable_rate_index(); i < rxn.base_variable_rates.size(); i++) {
+    res.push_back(std::make_pair(rxn.base_variable_rates[i].time, rxn.base_variable_rates[i].rate_constant));
+  }
+  return res;
+}
+
+
+// a forward rate or a table of variable rates set before initialize(): the rule
+// gets the new table, an empty one for a fixed rate, with its position after the
+// resume time, then the rate in force at the resume time; a unimolecular rule
+// resets the reaction times of the restored molecules when its rate from the
+// resume time on differs, at once or at a later entry of either table, because
+// those times were drawn with the checkpoint's rate and capped at its table's
+// next entry
+void MCell4Converter::apply_fwd_rate_change(const API::ReactionRule& r) {
+  BNG::RxnRule* rxn = world->get_all_rxns().get(r.fwd_rxn_rule_id);
+  const std::vector<std::pair<double, double>> later_before = get_later_variable_rates(*rxn);
+
+  small_vector<BNG::RxnRateInfo> new_table;
+  if (!is_set(r.fwd_rate)) {
+    new_table = convert_variable_rates(r.variable_rate, world->config.time_unit);
+  }
+  const double rate_in_force = rxn->replace_variable_rates(new_table, world->config.get_simulation_start_time());
+  const bool rate_changed = rxn->update_rxn_rate(is_set(r.fwd_rate) ? r.fwd_rate : rate_in_force);
+
+  if (rxn->is_unimol() && (rate_changed || get_later_variable_rates(*rxn) != later_before)) {
+    world->reset_unimol_rxn_times(r.fwd_rxn_rule_id);
+  }
+}
+
+
+// the calendar starts at the resume time, so the occurrences of an event before
+// it are skipped first, as Scheduler::skip_events_up_to_time skipped those of
+// the events converted before the restore; the event's own
+// update_event_time_for_next_scheduled_time also advances its state, such as a
+// release pattern's trains
+static void schedule_event_from_resume_time(World& world, BaseEvent* event) {
+  const double start_time = world.config.get_simulation_start_time();
+  // with the tolerance of skip_events_up_to_time
+  while (event->event_time < start_time - EPS) {
+    if (!event->update_event_time_for_next_scheduled_time()) {
+      delete event;
+      return;
+    }
+  }
+  world.scheduler.schedule_event(event);
+}
+
+
+// the species, release sites and visualization outputs that load_checkpoint
+// didn't find in the model, or that name other species than they did then, in the order
+// of convert_before_init: a new species gets an ID after the saved ones, and one
+// that the saved run created is found by its name (decision 10B of 2026-12-08)
+void MCell4Converter::convert_deferred_objects() {
+  for (const std::shared_ptr<API::Species>& s: deferred_species) {
+    convert_species(*s);
+  }
+  for (const std::shared_ptr<API::ReleaseSite>& r: deferred_release_sites) {
+    schedule_event_from_resume_time(*world, convert_release_event(r));
+  }
+  for (const std::shared_ptr<API::VizOutput>& v: deferred_viz_outputs) {
+    schedule_event_from_resume_time(*world, convert_viz_output_event(*v));
   }
 }
 

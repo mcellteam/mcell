@@ -73,6 +73,9 @@ public:
       throw RuntimeError("Value 'output_files_prefix' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("output_files_prefix");
+    }
     cached_data_are_uptodate = false;
     output_files_prefix = new_output_files_prefix_;
   }
@@ -86,6 +89,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'species_list' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("species_list");
     }
     cached_data_are_uptodate = false;
     species_list = new_species_list_;
@@ -101,6 +107,9 @@ public:
       throw RuntimeError("Value 'mode' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("mode");
+    }
     cached_data_are_uptodate = false;
     mode = new_mode_;
   }
@@ -114,6 +123,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'every_n_timesteps' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("every_n_timesteps");
     }
     cached_data_are_uptodate = false;
     every_n_timesteps = new_every_n_timesteps_;

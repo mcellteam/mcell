@@ -75,6 +75,9 @@ public:
       throw RuntimeError("Value 'bng_verbosity_level' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("bng_verbosity_level");
+    }
     cached_data_are_uptodate = false;
     bng_verbosity_level = new_bng_verbosity_level_;
   }
@@ -88,6 +91,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'rxn_and_species_report' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("rxn_and_species_report");
     }
     cached_data_are_uptodate = false;
     rxn_and_species_report = new_rxn_and_species_report_;
@@ -103,6 +109,9 @@ public:
       throw RuntimeError("Value 'simulation_stats_every_n_iterations' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("simulation_stats_every_n_iterations");
+    }
     cached_data_are_uptodate = false;
     simulation_stats_every_n_iterations = new_simulation_stats_every_n_iterations_;
   }
@@ -116,6 +125,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'rxn_probability_changed' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("rxn_probability_changed");
     }
     cached_data_are_uptodate = false;
     rxn_probability_changed = new_rxn_probability_changed_;
@@ -131,6 +143,9 @@ public:
       throw RuntimeError("Value 'iteration_report' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("iteration_report");
+    }
     cached_data_are_uptodate = false;
     iteration_report = new_iteration_report_;
   }
@@ -144,6 +159,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'wall_overlap_report' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("wall_overlap_report");
     }
     cached_data_are_uptodate = false;
     wall_overlap_report = new_wall_overlap_report_;

@@ -76,6 +76,9 @@ public:
       throw RuntimeError("Value 'id' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("id");
+    }
     cached_data_are_uptodate = false;
     id = new_id_;
   }
@@ -89,6 +92,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'species' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("species");
     }
     cached_data_are_uptodate = false;
     species = new_species_;
@@ -104,6 +110,9 @@ public:
       throw RuntimeError("Value 'diffusion_time' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("diffusion_time");
+    }
     cached_data_are_uptodate = false;
     diffusion_time = new_diffusion_time_;
   }
@@ -117,6 +126,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'birthday' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("birthday");
     }
     cached_data_are_uptodate = false;
     birthday = new_birthday_;
@@ -132,6 +144,9 @@ public:
       throw RuntimeError("Value 'flags' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("flags");
+    }
     cached_data_are_uptodate = false;
     flags = new_flags_;
   }
@@ -145,6 +160,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'unimol_rxn_time' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("unimol_rxn_time");
     }
     cached_data_are_uptodate = false;
     unimol_rxn_time = new_unimol_rxn_time_;

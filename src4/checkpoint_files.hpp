@@ -77,6 +77,11 @@ void truncate_file(const std::string& file_name, const std::uint64_t size);
 // deletes a file
 void delete_file(const std::string& file_name);
 
+// writes the first 'size' bytes of 'from' into 'to', which it creates or replaces,
+// with its folders; a run resumed with another seed starts its count files with
+// the rows of the checkpoint's seed
+void copy_file_start(const std::string& from, const std::string& to, const std::uint64_t size);
+
 } // namespace MCell
 
 #endif // SRC4_CHECKPOINT_FILES_HPP_

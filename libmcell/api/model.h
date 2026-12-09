@@ -130,6 +130,19 @@ public:
     return checkpoint_state;
   }
 
+  // on a model that loaded a checkpoint: whether load_checkpoint found these
+  // objects in the model, release sites and visualization outputs naming the
+  // same species as then; the converter converts the others after the restore,
+  // so that species added after load_checkpoint get IDs after the saved ones
+  // (decision 10B of 2026-12-08)
+  bool is_checkpoint_species(const std::shared_ptr<Species>& s) const;
+  bool is_checkpoint_reaction_rule(const std::shared_ptr<ReactionRule>& r) const;
+  bool is_unchanged_checkpoint_release_site(const std::shared_ptr<ReleaseSite>& rs) const;
+  bool is_unchanged_checkpoint_viz_output(const std::shared_ptr<VizOutput>& v) const;
+  bool is_checkpoint_viz_output(const std::shared_ptr<VizOutput>& v) const;
+  // whether the run that saved the checkpoint wrote frames with this prefix
+  bool is_checkpoint_viz_prefix(const std::string& prefix) const;
+
   // overrides from derived classes Subsystem, Instantiation, and Observables
   void add_species(std::shared_ptr<Species> s) override;
   void add_reaction_rule(std::shared_ptr<ReactionRule> r) override;
@@ -158,6 +171,22 @@ public:
     }
   }
 
+  // for what a resumed model keeps, from load_checkpoint() until initialize(),
+  // which refuses changes with its own messages (decisions 1A and 2A of 2026-12-08)
+  void error_if_checkpoint_loaded(const char* what) const {
+    if (checkpoint_loaded && !initialized) {
+      throw RuntimeError(S("It is not possible to add ") + what + " after " +
+          NAME_CLASS_MODEL + "." + NAME_LOAD_CHECKPOINT + "(). " + MSG_RESUMED_MODEL_KEEPS);
+    }
+  }
+
+  void error_if_checkpoint_loaded_value(const char* attr_name) const {
+    if (checkpoint_loaded && !initialized) {
+      throw RuntimeError(S("Value ") + attr_name + " of " + NAME_CLASS_MODEL + " cannot be set after " +
+          NAME_CLASS_MODEL + "." + NAME_LOAD_CHECKPOINT + "(). " + MSG_RESUMED_MODEL_KEEPS);
+    }
+  }
+
   // for the methods that use the simulation, which Model.initialize() creates;
   // without this check they would dereference a null world
   void error_if_not_initialized(const char* method_name) const {
@@ -181,7 +210,19 @@ public:
       throw RuntimeError(S("Value ") + NAME_CONFIG + " of " + NAME_CLASS_MODEL +
           " cannot be set after model is initialized.");
     }
+    error_if_checkpoint_loaded_value(NAME_CONFIG);
     GenModel::set_config(new_config_);
+  }
+
+  // as add_geometry_object and add_surface_class
+  void set_geometry_objects(const std::vector<std::shared_ptr<GeometryObject>> new_geometry_objects_) override {
+    error_if_checkpoint_loaded_value(NAME_GEOMETRY_OBJECTS);
+    GenModel::set_geometry_objects(new_geometry_objects_);
+  }
+
+  void set_surface_classes(const std::vector<std::shared_ptr<SurfaceClass>> new_surface_classes_) override {
+    error_if_checkpoint_loaded_value(NAME_SURFACE_CLASSES);
+    GenModel::set_surface_classes(new_surface_classes_);
   }
 
   void dump() const;
@@ -215,6 +256,41 @@ private:
   // the folder that load_checkpoint was called with, as given
   std::string checkpoint_dir;
   bool checkpoint_loaded = false;
+
+  // the model as load_checkpoint found it, so that initialize() can tell what
+  // was added or changed between them (decisions 9A and 10B of 2026-12-08)
+  struct CheckpointModelRecord {
+    std::vector<std::shared_ptr<ReactionRule>> reaction_rules;
+    std::set<std::shared_ptr<Species>> species;
+    // each with the species it names, see get_species_names in model.cpp
+    std::map<std::shared_ptr<ReleaseSite>, std::string> release_sites;
+    std::map<std::shared_ptr<VizOutput>, std::string> viz_outputs;
+    // their prefixes, the default one with the checkpoint's seed when unset, so
+    // that a resume with another seed refuses one that would still write frames
+    // there (decision 6A of the third round of 2026-12-08)
+    std::set<std::string> viz_prefixes;
+
+    // the objects that load_checkpoint marked, see mark_objects_kept_from_checkpoint
+    std::vector<std::shared_ptr<BaseDataClass>> marked_objects;
+
+    // XXH64 checksums of what a resumed model keeps and an edit in place can
+    // change without a setter (decision 3A of 2026-12-08), by position in
+    // geometry_objects, surface_classes and reaction_rules; with the names that
+    // the messages use
+    std::vector<std::pair<std::string, uint64_t>> geometry_checksums;
+    std::vector<std::pair<std::string, uint64_t>> surface_class_checksums;
+    std::vector<uint64_t> reactants_checksums;
+  };
+  CheckpointModelRecord checkpoint_record;
+
+  void record_model_at_load_checkpoint();
+  void mark_objects_kept_from_checkpoint();
+  // initialize() ends the marks; the setters then refuse with their own messages
+  void clear_checkpoint_marks();
+  // what an edit in place changed since load_checkpoint
+  void check_kept_values_for_resume() const;
+  // the checkpoint's rules stay, in their order, and new rules come after them
+  void check_reaction_rules_for_resume() const;
 
   // true while run_iterations runs; set and cleared while the GIL is held, so that
   // save_checkpoint, which holds it too, also when called from another thread,

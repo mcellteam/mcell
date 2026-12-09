@@ -67,6 +67,9 @@ public:
       throw RuntimeError("Value 'high_reaction_probability' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("high_reaction_probability");
+    }
     cached_data_are_uptodate = false;
     high_reaction_probability = new_high_reaction_probability_;
   }
@@ -80,6 +83,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'molecule_placement_failure' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("molecule_placement_failure");
     }
     cached_data_are_uptodate = false;
     molecule_placement_failure = new_molecule_placement_failure_;

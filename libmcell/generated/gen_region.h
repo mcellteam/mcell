@@ -69,6 +69,9 @@ public:
       throw RuntimeError("Value 'node_type' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("node_type");
+    }
     cached_data_are_uptodate = false;
     node_type = new_node_type_;
   }
@@ -83,6 +86,9 @@ public:
       throw RuntimeError("Value 'left_node' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("left_node");
+    }
     cached_data_are_uptodate = false;
     left_node = new_left_node_;
   }
@@ -96,6 +102,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'right_node' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("right_node");
     }
     cached_data_are_uptodate = false;
     right_node = new_right_node_;

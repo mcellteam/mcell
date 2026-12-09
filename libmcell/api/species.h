@@ -43,10 +43,24 @@ public:
   }
 
   void set_name(const std::string& name_) override {
+    error_if_in_loaded_checkpoint(NAME_NAME);
     BaseDataClass::set_name(name_);
     // rerun initialization because the name is parsed as a BNGL string
     elementary_molecules.clear();
     postprocess_in_ctor();
+  }
+
+  // a resumed model keeps the names of the checkpoint's species, by which the
+  // restore finds them (decision 1A of 2026-12-08); D, custom time step and
+  // custom space step stay settable
+  void set_elementary_molecules(const std::vector<std::shared_ptr<ElementaryMolecule>> new_elementary_molecules_) override {
+    error_if_in_loaded_checkpoint(NAME_ELEMENTARY_MOLECULES);
+    GenSpecies::set_elementary_molecules(new_elementary_molecules_);
+  }
+
+  void set_compartment_name(const std::string& new_compartment_name_) override {
+    error_if_in_loaded_checkpoint(NAME_COMPARTMENT_NAME);
+    GenSpecies::set_compartment_name(new_compartment_name_);
   }
 
   void check_no_extra_fields_are_set() const {

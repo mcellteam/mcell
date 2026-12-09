@@ -101,6 +101,9 @@ public:
       throw RuntimeError("Value 'vertex_list' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("vertex_list");
+    }
     cached_data_are_uptodate = false;
     vertex_list = new_vertex_list_;
   }
@@ -114,6 +117,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'wall_list' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("wall_list");
     }
     cached_data_are_uptodate = false;
     wall_list = new_wall_list_;
@@ -129,6 +135,9 @@ public:
       throw RuntimeError("Value 'is_bngl_compartment' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("is_bngl_compartment");
+    }
     cached_data_are_uptodate = false;
     is_bngl_compartment = new_is_bngl_compartment_;
   }
@@ -142,6 +151,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'surface_compartment_name' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("surface_compartment_name");
     }
     cached_data_are_uptodate = false;
     surface_compartment_name = new_surface_compartment_name_;
@@ -157,6 +169,9 @@ public:
       throw RuntimeError("Value 'surface_regions' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("surface_regions");
+    }
     cached_data_are_uptodate = false;
     surface_regions = new_surface_regions_;
   }
@@ -170,6 +185,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'surface_class' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("surface_class");
     }
     cached_data_are_uptodate = false;
     surface_class = new_surface_class_;
@@ -185,6 +203,9 @@ public:
       throw RuntimeError("Value 'initial_surface_releases' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("initial_surface_releases");
+    }
     cached_data_are_uptodate = false;
     initial_surface_releases = new_initial_surface_releases_;
   }
@@ -198,6 +219,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'initial_color' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("initial_color");
     }
     cached_data_are_uptodate = false;
     initial_color = new_initial_color_;

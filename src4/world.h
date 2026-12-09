@@ -223,6 +223,9 @@ public:
   bool check_for_overlapped_walls();
 
   void reset_unimol_rxn_times(const BNG::rxn_rule_id_t rxn_rule_id);
+  // each molecule that has a unimolecular reaction time gets a new one, drawn
+  // at its next step
+  void reset_unimol_rxn_times_of_all_molecules();
 
   // gives ownership of the event to this World object
   void add_unscheduled_count_event(MolOrRxnCountEvent* e) {
@@ -243,6 +246,8 @@ public:
 
 private:
   void check_checkpointing_signal();
+
+  void reset_unimol_rxn_time(Molecule& m);
 
   uint64_t time_to_iteration(const double time);
 

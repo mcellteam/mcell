@@ -26,9 +26,18 @@
 #include "api/molecule.h"
 
 #include "api/species.h"
+#include "api/elementary_molecule_type.h"
+#include "api/elementary_molecule.h"
+#include "api/component_type.h"
+#include "api/component.h"
 #include "api/reaction_rule.h"
 #include "api/release_site.h"
 #include "api/geometry_object.h"
+#include "api/surface_region.h"
+#include "api/surface_class.h"
+#include "api/surface_property.h"
+#include "api/initial_surface_release.h"
+#include "api/color.h"
 #include "api/viz_output.h"
 #include "api/count.h"
 #include "api/wall.h"
@@ -48,6 +57,7 @@
 #include "checkpoint_state.hpp"
 #include "checkpoint_files.hpp"
 #include "simulation_config.h"
+#include "xxh64.hpp"
 
 #include "bng/rxn_class.h"
 
@@ -67,6 +77,10 @@ Model::~Model() {
 
 void Model::add_subsystem(std::shared_ptr<Subsystem> subsystem) {
   error_if_initialized(NAME_CLASS_SUBSYSTEM);
+  // appended directly below, without add_surface_class
+  if (!subsystem->surface_classes.empty()) {
+    error_if_checkpoint_loaded(NAME_CLASS_SURFACE_CLASS);
+  }
 
   append_vec_to_vec_canonical_name(elementary_molecule_types, subsystem->elementary_molecule_types);
   append_vec_to_vec_canonical_name(species, subsystem->species);
@@ -77,6 +91,10 @@ void Model::add_subsystem(std::shared_ptr<Subsystem> subsystem) {
 
 void Model::add_instantiation(std::shared_ptr<Instantiation> instantiation) {
   error_if_initialized(NAME_CLASS_INSTANTIATION);
+  // appended directly below, without add_geometry_object
+  if (!instantiation->geometry_objects.empty()) {
+    error_if_checkpoint_loaded(NAME_CLASS_GEOMETRY_OBJECT);
+  }
 
   append_vec_to_vec(release_sites, instantiation->release_sites);
   append_vec_to_vec(geometry_objects, instantiation->geometry_objects);
@@ -100,6 +118,22 @@ struct ResumeOutputChanges {
   std::vector<std::pair<std::string, uint64_t>> files_to_cut;
   // frames of the visualization outputs at or after the checkpoint's iteration
   std::vector<std::string> frames_to_delete;
+
+  // a resume with another seed than the checkpoint's (decisions 13A, 14A and 15B
+  // of 2026-12-08): the new file names of the checkpoint's counts and the new
+  // prefixes of its visualization outputs, set before the conversion; the count
+  // files of the checkpoint's seed whose rows before its iteration start the
+  // new seed's files; the line that says so, printed once nothing refuses the
+  // resume
+  std::vector<std::pair<std::shared_ptr<Count>, std::string>> count_file_names;
+  std::vector<std::pair<std::shared_ptr<VizOutput>, std::string>> viz_prefixes;
+  struct FileStart {
+    std::string from;
+    std::string to;
+    uint64_t size;
+  };
+  std::vector<FileStart> files_to_copy;
+  std::string new_seed_message;
 };
 
 } // namespace
@@ -136,24 +170,175 @@ static bool run_report_says_finished(const std::string& file_name) {
 }
 
 
+// the count file of the checkpoint's seed has fewer bytes than at the save
+[[noreturn]] static void throw_count_file_shorter(
+    const std::string& checkpoint, const CheckpointState& state, const CheckpointCount& cc, const uint64_t size) {
+  throw RuntimeError(checkpoint + " cannot be resumed: " + cc.file_name + " has " + to_string(size) +
+      " bytes, fewer than the " + to_string(cc.file_size) + " it had when the checkpoint was saved, " +
+      "so its rows before iteration " + to_string(state.iteration) + " are incomplete. " +
+      "Restore the file from the run that saved the checkpoint.");
+}
+
+
+// whether the folder has a folder in it
+static bool has_subfolder(const std::string& dir) {
+  namespace fs = std::filesystem;
+  std::error_code ec;
+  if (!fs::is_directory(dir, ec)) {
+    return false;
+  }
+  for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+    if (it->is_directory(ec)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+
+// A run resumed with another seed than the checkpoint's (decisions 13A, 14A and 15B
+// of 2026-12-08) writes the checkpoint's outputs into the new seed's folders: each
+// count file of the checkpoint starts with the checkpoint seed's rows before the
+// checkpoint's iteration, and the run appends; frames start at the iteration.
+// Refuses, before anything is written:
+// - a count that would write a file of the checkpoint's seed;
+// - a visualization output that would write frames with a prefix of the
+//   checkpoint's seed;
+// - a count file of the checkpoint's seed shorter than at the save (a missing file
+//   makes the new seed's file start at the resume time);
+// - results of the new seed: its run report, a file of its counts, a frame of its
+//   visualization outputs or a folder in its checkpoints folder.
+// The files of the checkpoint's seed stay as they are.
+static ResumeOutputChanges check_outputs_for_new_seed(
+    const std::string& checkpoint, const CheckpointState& state, const Model& model) {
+
+  const int old_seed = static_cast<int>(state.seed);
+  const int seed = model.config.seed;
+  const std::string with_seed = checkpoint + " cannot be resumed with seed " + to_string(seed) + ": ";
+  ResumeOutputChanges changes;
+
+  std::set<std::string> old_seed_files;
+  for (const CheckpointCount& cc: state.counts) {
+    old_seed_files.insert(cc.file_name);
+  }
+
+  // the checkpoint's counts write into the new seed's folders, counts added
+  // after load_checkpoint() where they say
+  std::vector<std::string> count_files;
+  for (size_t i = 0; i < model.counts.size(); i++) {
+    const Count& c = *model.counts[i];
+    std::string file_name = c.get_file_name_or_default(seed);
+    if (i < state.counts.size()) {
+      const std::string renamed = replace_seed_dir_name(file_name, old_seed, seed);
+      if (renamed != file_name) {
+        changes.count_file_names.push_back(std::make_pair(model.counts[i], renamed));
+        file_name = renamed;
+      }
+    }
+    if (old_seed_files.count(file_name) != 0) {
+      throw RuntimeError(with_seed + (is_set(c.name) ? "count " + c.name : std::string("a count")) +
+          " writes " + file_name + ", which holds results of seed " + to_string(old_seed) +
+          ". Give it another " + NAME_CLASS_COUNT + "." + NAME_FILE_NAME + ".");
+    }
+    count_files.push_back(file_name);
+  }
+
+  // the same for the visualization outputs; a prefix without a seed folder keeps
+  // its name (decision 6A of the third round of 2026-12-08)
+  std::vector<std::pair<std::string, viz_mode_t>> viz_prefixes;
+  for (const std::shared_ptr<VizOutput>& v: model.viz_outputs) {
+    std::string prefix =
+        is_set(v->output_files_prefix) ? v->output_files_prefix : get_default_viz_output_files_prefix(seed);
+    if (model.is_checkpoint_viz_output(v)) {
+      const std::string renamed = replace_seed_dir_name(prefix, old_seed, seed);
+      if (renamed != prefix) {
+        changes.viz_prefixes.push_back(std::make_pair(v, renamed));
+        prefix = renamed;
+      }
+    }
+    if (model.is_checkpoint_viz_prefix(prefix)) {
+      throw RuntimeError(with_seed + "a visualization output writes frames with the prefix " + prefix +
+          ", which holds results of seed " + to_string(old_seed) + ". Give it another " +
+          NAME_CLASS_VIZ_OUTPUT + "." + NAME_OUTPUT_FILES_PREFIX + ".");
+    }
+    viz_prefixes.push_back(std::make_pair(prefix, (v->mode == VizMode::ASCII) ? ASCII_MODE : CELLBLENDER_MODE_V2));
+  }
+
+  // each file once, counts in .gdat format share theirs
+  std::set<std::string> files_seen;
+  for (const CheckpointCount& cc: state.counts) {
+    if (!files_seen.insert(cc.file_name).second || cc.file_size == 0) {
+      continue;
+    }
+    uint64_t size;
+    if (!get_file_size(cc.file_name, size)) {
+      continue;
+    }
+    if (size < cc.file_size) {
+      throw_count_file_shorter(checkpoint, state, cc, size);
+    }
+    changes.files_to_copy.push_back(ResumeOutputChanges::FileStart{
+        cc.file_name, replace_seed_dir_name(cc.file_name, old_seed, seed), cc.file_size});
+  }
+
+  // what the new seed has written, which MCell does not overwrite
+  std::vector<std::string> results;
+  const std::string report = get_run_report_file_name(seed);
+  uint64_t size;
+  if (get_file_size(report, size)) {
+    results.push_back(report);
+  }
+  std::set<std::string> listed;
+  for (const std::string& file_name: count_files) {
+    if (listed.insert(file_name).second && get_file_size(file_name, size)) {
+      results.push_back(file_name);
+    }
+  }
+  std::set<std::pair<std::string, viz_mode_t>> outputs_seen;
+  for (const std::pair<std::string, viz_mode_t>& prefix_and_mode: viz_prefixes) {
+    if (!outputs_seen.insert(prefix_and_mode).second) {
+      continue;
+    }
+    const std::string& prefix = prefix_and_mode.first;
+    if (!VizOutputEvent::find_files_from_iteration(prefix, prefix_and_mode.second, 0).empty() &&
+        listed.insert("frames of " + prefix).second) {
+      results.push_back("frames of " + prefix);
+    }
+  }
+  const std::string checkpoints_dir = DEFAULT_CHECKPOINTS_DIR + BNG::PATH_SEPARATOR + get_seed_dir_name(seed);
+  if (has_subfolder(checkpoints_dir)) {
+    results.push_back(checkpoints_dir);
+  }
+  if (!results.empty()) {
+    throw RuntimeError(with_seed + "seed " + to_string(seed) + " already has results in " +
+        join_with_and(results) + ". Resuming would overwrite them. Move them away, or resume with another " +
+        NAME_CLASS_CONFIG + "." + NAME_SEED + ".");
+  }
+
+  changes.new_seed_message = checkpoint + ", saved with seed " + to_string(old_seed) +
+      ", is resumed with seed " + to_string(seed) + ": the random number generators start from seed " +
+      to_string(seed) + ", as in a run from the start.";
+  return changes;
+}
+
+
 // The outputs of a run resumed at iteration T from a checkpoint that load_checkpoint
 // loaded: count files continue from their sizes at the save, and visualization
 // frames start at T. Refuses, before anything is written:
-// - another seed than the checkpoint's;
 // - a count file shorter than at the save, whose rows before T are incomplete
 //   (a missing file is created when the resumed run writes its first rows);
 // - count files longer than at the save, or frames at or after T, when the run
 //   report says that the run that wrote them finished.
 // Otherwise returns the count files to cut back to their sizes at the save, and
 // the frames at or after T to delete, which the crashed or stopped run wrote.
+// A resume with another seed goes to check_outputs_for_new_seed.
 static ResumeOutputChanges check_outputs_for_resume(
     const std::string& checkpoint_dir, const CheckpointState& state, const Model& model) {
 
   const std::string checkpoint = "Checkpoint " + checkpoint_dir;
   const int seed = model.config.seed;
   if (state.seed != seed) {
-    throw RuntimeError(checkpoint + " was saved with seed " + to_string(state.seed) +
-        " and cannot be resumed with " + NAME_CLASS_CONFIG + "." + NAME_SEED + " " + to_string(seed) + ".");
+    return check_outputs_for_new_seed(checkpoint, state, model);
   }
 
   ResumeOutputChanges changes;
@@ -170,14 +355,36 @@ static ResumeOutputChanges check_outputs_for_resume(
       continue;
     }
     if (size < cc.file_size) {
-      throw RuntimeError(checkpoint + " cannot be resumed: " + cc.file_name + " has " + to_string(size) +
-          " bytes, fewer than the " + to_string(cc.file_size) + " it had when the checkpoint was saved, " +
-          "so its rows before iteration " + to_string(state.iteration) + " are incomplete. " +
-          "Restore the file from the run that saved the checkpoint.");
+      throw_count_file_shorter(checkpoint, state, cc, size);
     }
     if (size > cc.file_size) {
       longer_files.push_back(cc.file_name);
       changes.files_to_cut.push_back(std::make_pair(cc.file_name, cc.file_size));
+    }
+  }
+
+  // the counts past the checkpoint's are new and their files start at the resume
+  // time (decision 9A of 2026-12-08): a file of the checkpoint's counts has rows
+  // before it, and a file that an earlier resume wrote counts as one that was
+  // empty at the save
+  const std::set<std::string> checkpoint_files = files_seen;
+  for (size_t i = state.counts.size(); i < model.counts.size(); i++) {
+    const Count& c = *model.counts[i];
+    const std::string file_name = c.get_file_name_or_default(seed);
+    if (checkpoint_files.count(file_name) != 0) {
+      throw RuntimeError(checkpoint + " cannot be resumed: " +
+          (is_set(c.name) ? NAME_CLASS_COUNT + std::string(" ") + c.name : std::string("a ") + NAME_CLASS_COUNT) +
+          ", which the checkpoint does not have, writes " + file_name +
+          ", which holds results of the checkpoint's counts. Give it another " +
+          NAME_CLASS_COUNT + "." + NAME_FILE_NAME + ".");
+    }
+    if (!files_seen.insert(file_name).second) {
+      continue;
+    }
+    uint64_t size;
+    if (get_file_size(file_name, size) && size > 0) {
+      longer_files.push_back(file_name);
+      changes.files_to_cut.push_back(std::make_pair(file_name, 0));
     }
   }
 
@@ -230,12 +437,29 @@ static ResumeOutputChanges check_outputs_for_resume(
 }
 
 
+// before the conversion, which uses them
+static void rename_outputs_for_new_seed(const ResumeOutputChanges& changes) {
+  for (const auto& count_and_file: changes.count_file_names) {
+    count_and_file.first->file_name = count_and_file.second;
+  }
+  for (const auto& viz_and_prefix: changes.viz_prefixes) {
+    viz_and_prefix.first->output_files_prefix = viz_and_prefix.second;
+  }
+}
+
+
 static void change_outputs_for_resume(const ResumeOutputChanges& changes) {
   for (const auto& file_and_size: changes.files_to_cut) {
     truncate_file(file_and_size.first, file_and_size.second);
   }
   for (const std::string& frame: changes.frames_to_delete) {
     delete_file(frame);
+  }
+  for (const ResumeOutputChanges::FileStart& f: changes.files_to_copy) {
+    copy_file_start(f.from, f.to, f.size);
+  }
+  if (!changes.new_seed_message.empty()) {
+    std::cout << changes.new_seed_message << "\n";
   }
 }
 
@@ -261,8 +485,11 @@ void Model::initialize(const bool print_copyright) {
           NAME_CLASS_MODEL + "." + NAME_CHECKPOINTED_MOLECULES + " or " +
           NAME_CLASS_CONFIG + "." + NAME_INITIAL_RNG_STATE + ", which only checkpoints of the older format use.");
     }
+    check_reaction_rules_for_resume();
+    check_kept_values_for_resume();
     // writes nothing
     output_changes = check_outputs_for_resume(checkpoint_dir, state, *this);
+    rename_outputs_for_new_seed(output_changes);
   }
 
   // semantic checks of the following classes must be called manually because
@@ -297,6 +524,7 @@ void Model::initialize(const bool print_copyright) {
   vec_set_initialized(elementary_molecule_types);
   // only run-control values of config stay settable, see Config in api_config.h
   config.set_initialized();
+  clear_checkpoint_marks();
 
   world->init_simulation(world->config.get_simulation_start_time());
 
@@ -311,7 +539,9 @@ void Model::initialize(const bool print_copyright) {
   change_outputs_for_resume(output_changes);
   world->report_run_start();
 
-  if (!checkpointed_molecules.empty() || checkpoint_loaded) {
+  // a resume of the older format, which restores the molecules without the rules'
+  // rates; one that load_checkpoint loaded applies them (decision 12B of 2026-12-08)
+  if (!checkpointed_molecules.empty()) {
     warn_about_rates_set_before_resume();
   }
 
@@ -1010,6 +1240,404 @@ void Model::load_checkpoint(const std::string& dir) {
   checkpoint_state = reader;
   checkpoint_dir = dir;
   checkpoint_loaded = true;
+
+  record_model_at_load_checkpoint();
+  mark_objects_kept_from_checkpoint();
+}
+
+
+// the species that a release site or a visualization output names, one per line,
+// as they define species when the converter converts them
+static std::string get_species_names(const ReleaseSite& rs) {
+  std::string res;
+  if (is_set(rs.molecule_list)) {
+    for (const std::shared_ptr<MoleculeReleaseInfo>& item: rs.molecule_list) {
+      res += ((item && item->complex) ? item->complex->to_bngl_str() : "") + "\n";
+    }
+  }
+  else if (is_set(rs.complex)) {
+    res = rs.complex->to_bngl_str() + "\n";
+  }
+  return res;
+}
+
+
+static std::string get_species_names(const VizOutput& v) {
+  std::string res;
+  for (const std::shared_ptr<Species>& s: v.species_list) {
+    res += (s ? s->to_bngl_str() : "") + "\n";
+  }
+  return res;
+}
+
+
+namespace {
+
+// the XXH64 checksum of what a resumed model keeps (decision 3A of 2026-12-08);
+// each list and string comes with its length, so that two different values
+// cannot give the same bytes
+class KeptValuesHash {
+public:
+  void add_size(const size_t size) {
+    add_bytes(static_cast<uint64_t>(size));
+  }
+  void add_int(const int value) {
+    add_bytes(static_cast<int64_t>(value));
+  }
+  void add_double(const double value) {
+    add_bytes(value);
+  }
+  void add_string(const std::string& value) {
+    add_size(value.size());
+    hash.update(value.data(), value.size());
+  }
+  // with the orientation, which surface classes and reactions depend on
+  void add_complex(const std::shared_ptr<Complex>& cplx) {
+    add_string(cplx ? cplx->to_bngl_str_w_custom_orientation(true) : "");
+  }
+  void add_surface_class_name(const std::shared_ptr<SurfaceClass>& sc) {
+    add_string(sc ? sc->name : "");
+  }
+  void add_surface_property(const std::shared_ptr<SurfaceProperty>& p) {
+    add_size(p ? 1 : 0);
+    if (p) {
+      add_int(static_cast<int>(p->type));
+      add_complex(p->affected_complex_pattern);
+      add_double(p->concentration);
+    }
+  }
+  void add_initial_surface_releases(const std::vector<std::shared_ptr<InitialSurfaceRelease>>& releases) {
+    add_size(releases.size());
+    for (const std::shared_ptr<InitialSurfaceRelease>& r: releases) {
+      add_size(r ? 1 : 0);
+      if (r) {
+        add_complex(r->complex);
+        add_int(r->number_to_release);
+        add_double(r->density);
+      }
+    }
+  }
+  uint64_t digest() const {
+    return hash.digest();
+  }
+
+private:
+  template<typename T>
+  void add_bytes(const T value) {
+    hash.update(&value, sizeof(value));
+  }
+
+  Xxh64 hash;
+};
+
+
+// the vertices, the walls and the regions, and the initial surface releases of
+// the object and of its regions, which a list's append() adds without a setter
+// (decision 4A of the third round of 2026-12-08)
+uint64_t get_geometry_checksum(const std::shared_ptr<GeometryObject>& o) {
+  KeptValuesHash hash;
+  if (!o) {
+    return hash.digest();
+  }
+  hash.add_size(o->vertex_list.size());
+  for (const std::vector<double>& vertex: o->vertex_list) {
+    hash.add_size(vertex.size());
+    for (const double coordinate: vertex) {
+      hash.add_double(coordinate);
+    }
+  }
+  hash.add_size(o->wall_list.size());
+  for (const std::vector<int>& wall: o->wall_list) {
+    hash.add_size(wall.size());
+    for (const int vertex_index: wall) {
+      hash.add_int(vertex_index);
+    }
+  }
+  hash.add_size(o->surface_regions.size());
+  for (const std::shared_ptr<SurfaceRegion>& region: o->surface_regions) {
+    hash.add_string(region ? region->name : "");
+    if (region) {
+      hash.add_size(region->wall_indices.size());
+      for (const int wall_index: region->wall_indices) {
+        hash.add_int(wall_index);
+      }
+      hash.add_surface_class_name(region->surface_class);
+      hash.add_initial_surface_releases(region->initial_surface_releases);
+    }
+  }
+  hash.add_initial_surface_releases(o->initial_surface_releases);
+  return hash.digest();
+}
+
+
+uint64_t get_surface_class_checksum(const std::shared_ptr<SurfaceClass>& sc) {
+  KeptValuesHash hash;
+  if (!sc) {
+    return hash.digest();
+  }
+  hash.add_string(sc->name);
+  hash.add_surface_property(sc);
+  hash.add_size(sc->properties.size());
+  for (const std::shared_ptr<SurfaceProperty>& p: sc->properties) {
+    hash.add_surface_property(p);
+  }
+  return hash.digest();
+}
+
+
+uint64_t get_reactants_checksum(const std::shared_ptr<ReactionRule>& r) {
+  KeptValuesHash hash;
+  if (!r) {
+    return hash.digest();
+  }
+  hash.add_size(r->reactants.size());
+  for (const std::shared_ptr<Complex>& reactant: r->reactants) {
+    hash.add_complex(reactant);
+  }
+  return hash.digest();
+}
+
+} // namespace
+
+
+void Model::record_model_at_load_checkpoint() {
+  checkpoint_record.reaction_rules = reaction_rules;
+  checkpoint_record.species.insert(species.begin(), species.end());
+  for (const std::shared_ptr<ReleaseSite>& rs: release_sites) {
+    checkpoint_record.release_sites[rs] = get_species_names(*rs);
+  }
+  const int checkpoint_seed = static_cast<int>(checkpoint_state->get_state().seed);
+  for (const std::shared_ptr<VizOutput>& v: viz_outputs) {
+    checkpoint_record.viz_outputs[v] = get_species_names(*v);
+    checkpoint_record.viz_prefixes.insert(
+        is_set(v->output_files_prefix) ? v->output_files_prefix : get_default_viz_output_files_prefix(checkpoint_seed));
+  }
+
+  for (const std::shared_ptr<GeometryObject>& o: geometry_objects) {
+    checkpoint_record.geometry_checksums.emplace_back(o ? o->name : "", get_geometry_checksum(o));
+  }
+  for (const std::shared_ptr<SurfaceClass>& sc: surface_classes) {
+    checkpoint_record.surface_class_checksums.emplace_back(sc ? sc->name : "", get_surface_class_checksum(sc));
+  }
+  for (const std::shared_ptr<ReactionRule>& r: reaction_rules) {
+    checkpoint_record.reactants_checksums.push_back(get_reactants_checksum(r));
+  }
+}
+
+
+// marks what a resumed model keeps, so that the setters refuse changing it until
+// initialize() (decision 1A of 2026-12-08): kept_from_checkpoint on the objects
+// whose every value is kept, in_loaded_checkpoint on those whose hand-written
+// setters refuse only some values
+void Model::mark_objects_kept_from_checkpoint() {
+  std::vector<std::shared_ptr<BaseDataClass>>& marked = checkpoint_record.marked_objects;
+  const auto keep = [&marked](const std::shared_ptr<BaseDataClass>& o) {
+    if (o) {
+      o->kept_from_checkpoint = true;
+      marked.push_back(o);
+    }
+  };
+  const auto mark_in_loaded = [&marked](const std::shared_ptr<BaseDataClass>& o) {
+    if (o) {
+      o->in_loaded_checkpoint = true;
+      marked.push_back(o);
+    }
+  };
+
+  // the time step and the surface grid density
+  config.in_loaded_checkpoint = true;
+
+  // species names: the species, their molecule types with the component types,
+  // and their molecules with the components
+  const auto mark_molecule_type = [&](const std::shared_ptr<ElementaryMoleculeType>& mt) {
+    mark_in_loaded(mt);
+    if (mt) {
+      for (const std::shared_ptr<ComponentType>& ct: mt->components) {
+        keep(ct);
+      }
+    }
+  };
+  for (const std::shared_ptr<ElementaryMoleculeType>& mt: elementary_molecule_types) {
+    mark_molecule_type(mt);
+  }
+  for (const std::shared_ptr<Species>& s: species) {
+    mark_in_loaded(s);
+    if (!s) {
+      continue;
+    }
+    for (const std::shared_ptr<ElementaryMolecule>& em: s->elementary_molecules) {
+      keep(em);
+      if (!em) {
+        continue;
+      }
+      mark_molecule_type(em->elementary_molecule_type);
+      for (const std::shared_ptr<Component>& c: em->components) {
+        keep(c);
+        if (c) {
+          keep(c->component_type);
+        }
+      }
+    }
+  }
+
+  // the reactants and the reversibility of the checkpoint's rules
+  for (const std::shared_ptr<ReactionRule>& r: reaction_rules) {
+    mark_in_loaded(r);
+  }
+
+  // surface classes with their properties, also those that only the geometry names
+  const auto keep_surface_class = [&](const std::shared_ptr<SurfaceClass>& sc) {
+    keep(sc);
+    if (sc) {
+      for (const std::shared_ptr<SurfaceProperty>& p: sc->properties) {
+        keep(p);
+      }
+    }
+  };
+  for (const std::shared_ptr<SurfaceClass>& sc: surface_classes) {
+    keep_surface_class(sc);
+  }
+
+  // geometry, with the regions, and the surface classes, initial surface
+  // releases and colors of the objects and regions
+  const auto keep_surface_parts = [&](const auto& o) {
+    keep_surface_class(o->surface_class);
+    keep(o->initial_color);
+    for (const std::shared_ptr<InitialSurfaceRelease>& isr: o->initial_surface_releases) {
+      keep(isr);
+    }
+  };
+  for (const std::shared_ptr<GeometryObject>& o: geometry_objects) {
+    keep(o);
+    if (!o) {
+      continue;
+    }
+    keep_surface_parts(o);
+    for (const std::shared_ptr<SurfaceRegion>& region: o->surface_regions) {
+      keep(region);
+      if (region) {
+        keep_surface_parts(region);
+      }
+    }
+  }
+}
+
+
+void Model::clear_checkpoint_marks() {
+  config.in_loaded_checkpoint = false;
+  for (const std::shared_ptr<BaseDataClass>& o: checkpoint_record.marked_objects) {
+    o->kept_from_checkpoint = false;
+    o->in_loaded_checkpoint = false;
+  }
+  checkpoint_record.marked_objects.clear();
+}
+
+
+bool Model::is_checkpoint_species(const std::shared_ptr<Species>& s) const {
+  return checkpoint_record.species.count(s) != 0;
+}
+
+
+bool Model::is_checkpoint_reaction_rule(const std::shared_ptr<ReactionRule>& r) const {
+  return std::find(checkpoint_record.reaction_rules.begin(), checkpoint_record.reaction_rules.end(), r) !=
+      checkpoint_record.reaction_rules.end();
+}
+
+
+bool Model::is_unchanged_checkpoint_release_site(const std::shared_ptr<ReleaseSite>& rs) const {
+  auto it = checkpoint_record.release_sites.find(rs);
+  return it != checkpoint_record.release_sites.end() && it->second == get_species_names(*rs);
+}
+
+
+bool Model::is_checkpoint_viz_output(const std::shared_ptr<VizOutput>& v) const {
+  return checkpoint_record.viz_outputs.count(v) != 0;
+}
+
+
+bool Model::is_checkpoint_viz_prefix(const std::string& prefix) const {
+  return checkpoint_record.viz_prefixes.count(prefix) != 0;
+}
+
+
+bool Model::is_unchanged_checkpoint_viz_output(const std::shared_ptr<VizOutput>& v) const {
+  auto it = checkpoint_record.viz_outputs.find(v);
+  return it != checkpoint_record.viz_outputs.end() && it->second == get_species_names(*v);
+}
+
+
+// the rule as messages name it
+static std::string get_rule_description(const ReactionRule& r) {
+  return S(NAME_CLASS_REACTION_RULE) + " " + (is_set(r.name) ? r.name : r.to_bngl_str());
+}
+
+
+// the BNG rules of the checkpoint's rules keep the numbers they had in the run
+// that saved it: the restore finds variable rates by them, and the order of
+// a reaction class's pathways follows them
+void Model::check_reaction_rules_for_resume() const {
+  const std::vector<std::shared_ptr<ReactionRule>>& saved = checkpoint_record.reaction_rules;
+  for (size_t i = 0; i < saved.size(); i++) {
+    if (i < reaction_rules.size() && reaction_rules[i] == saved[i]) {
+      continue;
+    }
+    const bool still_there =
+        std::find(reaction_rules.begin(), reaction_rules.end(), saved[i]) != reaction_rules.end();
+    throw RuntimeError(get_rule_description(*saved[i]) + ", which the model had at " +
+        NAME_CLASS_MODEL + "." + NAME_LOAD_CHECKPOINT + "(), was " +
+        (still_there ? "moved" : "removed or replaced") + ". A resumed model keeps the " +
+        "checkpoint's reaction rules in their order, and new rules come after them. " +
+        "To switch a reaction off, set its rate to 0.");
+  }
+
+  // the converter builds the checkpoint's rules with the rates they were created
+  // with, see convert_rxns; rev_rate set before load_checkpoint() to make a rule
+  // reversible or irreversible, which only a script that builds the model itself
+  // can do, would add no reverse reaction or keep one (decision 3A of the third
+  // round of 2026-12-08)
+  for (const std::shared_ptr<ReactionRule>& r: saved) {
+    const bool reversible = is_set(r->rev_rate);
+    if (is_set(r->get_rev_rate_before_sets()) != reversible) {
+      throw RuntimeError(get_rule_description(*r) + " was made " + (reversible ? "reversible" : "irreversible") +
+          " after it was created. A resumed model builds the checkpoint's reaction rules with the rates " +
+          "they were created with, as the checkpoint's files create them. Create it " +
+          (reversible ? "with" : "without") + " its reverse rate.");
+    }
+  }
+}
+
+
+// edits in place call no setter (decision 3A of 2026-12-08); a different number of
+// geometry objects or surface classes is refused by the restore, and the
+// checkpoint's rules are in their places, see check_reaction_rules_for_resume
+void Model::check_kept_values_for_resume() const {
+  const std::string changed_after_load =
+      S(" changed after ") + NAME_CLASS_MODEL + "." + NAME_LOAD_CHECKPOINT + "(). ";
+
+  const std::vector<std::pair<std::string, uint64_t>>& geometry = checkpoint_record.geometry_checksums;
+  for (size_t i = 0; i < geometry.size() && i < geometry_objects.size(); i++) {
+    if (get_geometry_checksum(geometry_objects[i]) != geometry[i].second) {
+      throw RuntimeError(S("The geometry of ") + NAME_CLASS_GEOMETRY_OBJECT + " " + geometry[i].first +
+          " was" + changed_after_load + MSG_RESUMED_MODEL_KEEPS);
+    }
+  }
+
+  const std::vector<std::pair<std::string, uint64_t>>& classes = checkpoint_record.surface_class_checksums;
+  for (size_t i = 0; i < classes.size() && i < surface_classes.size(); i++) {
+    if (get_surface_class_checksum(surface_classes[i]) != classes[i].second) {
+      throw RuntimeError(S("The definition of ") + NAME_CLASS_SURFACE_CLASS + " " + classes[i].first +
+          " was" + changed_after_load + MSG_RESUMED_MODEL_KEEPS);
+    }
+  }
+
+  const std::vector<uint64_t>& reactants = checkpoint_record.reactants_checksums;
+  for (size_t i = 0; i < reactants.size() && i < reaction_rules.size(); i++) {
+    if (get_reactants_checksum(reaction_rules[i]) != reactants[i]) {
+      throw RuntimeError(S("The reactants of ") + get_rule_description(*reaction_rules[i]) +
+          " were" + changed_after_load +
+          "To change a reaction of a resumed model, set its rate to 0 and add a new rule.");
+    }
+  }
 }
 
 
@@ -1027,6 +1655,7 @@ void Model::add_reaction_rule(std::shared_ptr<ReactionRule> r) {
 
 void Model::add_surface_class(std::shared_ptr<SurfaceClass> sc) {
   error_if_initialized(NAME_CLASS_SURFACE_CLASS);
+  error_if_checkpoint_loaded(NAME_CLASS_SURFACE_CLASS);
   Subsystem::add_surface_class(sc);
 }
 
@@ -1042,6 +1671,7 @@ void Model::add_release_site(std::shared_ptr<ReleaseSite> s) {
 
 void Model::add_geometry_object(std::shared_ptr<GeometryObject> o) {
   error_if_initialized(NAME_CLASS_GEOMETRY_OBJECT);
+  error_if_checkpoint_loaded(NAME_CLASS_GEOMETRY_OBJECT);
   Instantiation::add_geometry_object(o);
 }
 

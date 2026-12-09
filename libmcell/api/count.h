@@ -36,6 +36,9 @@ public:
 
   double get_current_value() override;
 
+  // file_name, or the file that a count without one writes
+  std::string get_file_name_or_default(const int seed) const;
+
   // count event, owned by Scheduler if every_n_timesteps > 0,
   // owned by World if every_n_timesteps == 0
   MolOrRxnCountEvent* count_event;

@@ -83,6 +83,9 @@ public:
       throw RuntimeError("Value 'reactants' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("reactants");
+    }
     cached_data_are_uptodate = false;
     reactants = new_reactants_;
   }
@@ -96,6 +99,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'products' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("products");
     }
     cached_data_are_uptodate = false;
     products = new_products_;
@@ -111,6 +117,9 @@ public:
       throw RuntimeError("Value 'fwd_rate' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("fwd_rate");
+    }
     cached_data_are_uptodate = false;
     fwd_rate = new_fwd_rate_;
   }
@@ -124,6 +133,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'rev_name' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("rev_name");
     }
     cached_data_are_uptodate = false;
     rev_name = new_rev_name_;
@@ -139,6 +151,9 @@ public:
       throw RuntimeError("Value 'rev_rate' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("rev_rate");
+    }
     cached_data_are_uptodate = false;
     rev_rate = new_rev_rate_;
   }
@@ -153,6 +168,9 @@ public:
       throw RuntimeError("Value 'variable_rate' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("variable_rate");
+    }
     cached_data_are_uptodate = false;
     variable_rate = new_variable_rate_;
   }
@@ -166,6 +184,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'is_intermembrane_surface_reaction' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("is_intermembrane_surface_reaction");
     }
     cached_data_are_uptodate = false;
     is_intermembrane_surface_reaction = new_is_intermembrane_surface_reaction_;

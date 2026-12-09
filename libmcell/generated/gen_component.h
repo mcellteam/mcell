@@ -70,6 +70,9 @@ public:
       throw RuntimeError("Value 'component_type' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("component_type");
+    }
     cached_data_are_uptodate = false;
     component_type = new_component_type_;
   }
@@ -84,6 +87,9 @@ public:
       throw RuntimeError("Value 'state' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("state");
+    }
     cached_data_are_uptodate = false;
     state = new_state_;
   }
@@ -97,6 +103,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'bond' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("bond");
     }
     cached_data_are_uptodate = false;
     bond = new_bond_;

@@ -82,6 +82,9 @@ public:
       throw RuntimeError("Value 'species_pattern' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("species_pattern");
+    }
     cached_data_are_uptodate = false;
     species_pattern = new_species_pattern_;
   }
@@ -95,6 +98,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'molecules_pattern' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("molecules_pattern");
     }
     cached_data_are_uptodate = false;
     molecules_pattern = new_molecules_pattern_;
@@ -110,6 +116,9 @@ public:
       throw RuntimeError("Value 'reaction_rule' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("reaction_rule");
+    }
     cached_data_are_uptodate = false;
     reaction_rule = new_reaction_rule_;
   }
@@ -123,6 +132,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'region' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("region");
     }
     cached_data_are_uptodate = false;
     region = new_region_;
@@ -138,6 +150,9 @@ public:
       throw RuntimeError("Value 'node_type' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("node_type");
+    }
     cached_data_are_uptodate = false;
     node_type = new_node_type_;
   }
@@ -151,6 +166,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'left_node' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("left_node");
     }
     cached_data_are_uptodate = false;
     left_node = new_left_node_;
@@ -166,6 +184,9 @@ public:
       throw RuntimeError("Value 'right_node' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("right_node");
+    }
     cached_data_are_uptodate = false;
     right_node = new_right_node_;
   }
@@ -179,6 +200,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'initial_reactions_count' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("initial_reactions_count");
     }
     cached_data_are_uptodate = false;
     initial_reactions_count = new_initial_reactions_count_;

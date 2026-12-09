@@ -90,6 +90,9 @@ public:
       throw RuntimeError("Value 'wall_indices' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("wall_indices");
+    }
     cached_data_are_uptodate = false;
     wall_indices = new_wall_indices_;
   }
@@ -103,6 +106,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'surface_class' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("surface_class");
     }
     cached_data_are_uptodate = false;
     surface_class = new_surface_class_;
@@ -118,6 +124,9 @@ public:
       throw RuntimeError("Value 'initial_surface_releases' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("initial_surface_releases");
+    }
     cached_data_are_uptodate = false;
     initial_surface_releases = new_initial_surface_releases_;
   }
@@ -131,6 +140,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'initial_color' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("initial_color");
     }
     cached_data_are_uptodate = false;
     initial_color = new_initial_color_;

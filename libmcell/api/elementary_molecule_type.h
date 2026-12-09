@@ -50,6 +50,19 @@ public:
     return std::make_shared<ElementaryMolecule>( shared_from_this(), components, compartment_name);
   }
 
+  // a resumed model keeps the names of the checkpoint's species, which these
+  // values make (decision 1A of 2026-12-08); D, custom time step and custom
+  // space step stay settable
+  void set_name(const std::string& name_) override {
+    error_if_in_loaded_checkpoint(NAME_NAME);
+    GenElementaryMoleculeType::set_name(name_);
+  }
+
+  void set_components(const std::vector<std::shared_ptr<ComponentType>> new_components_) override {
+    error_if_in_loaded_checkpoint(NAME_COMPONENTS);
+    GenElementaryMoleculeType::set_components(new_components_);
+  }
+
   bool __eq__(const ElementaryMoleculeType& other) const override;
 
   std::string to_bngl_str() const override;

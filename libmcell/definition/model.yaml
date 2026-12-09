@@ -633,22 +633,45 @@ Model:
   - name: load_checkpoint
     doc: |
        Loads the state saved in a checkpoint into this model, so that the next initialize()
-       resumes the simulation from it. The model is built from the checkpoint's own files,
-       which hold the definitions in force at the save, as the checkpoint's model.py does.
-       The checkpoint supplies the molecules, the random number generator state, iteration
-       and time, and reaction-count totals.
-       It sets config.initial_iteration and config.initial_time to the checkpoint's iteration
+       resumes the simulation from it. The checkpoint supplies the molecules, the random
+       number generator state, iteration and time, and reaction-count totals. This method
+       sets config.initial_iteration and config.initial_time to the checkpoint's iteration
        and time.
-       Must be called after all model components were added and before initialize().
+       It also records the model as it is at the call\: the objects it holds then count as
+       the checkpoint's, and objects added later count as new in the resumed run. So when
+       it is called, the model must hold the checkpoint's definitions, and changes for the
+       resumed run come after the call. The checkpoint's model.py builds the model from the
+       checkpoint's own files and then calls this method; a script that builds the model
+       itself must do the same.
+       It must be called before initialize().
 
-       initialize() then continues the outputs of the run that saved the
-       checkpoint, from the checkpoint's iteration T on\:
+       Between this call and initialize(), the model may be changed, and the changes
+       apply from the checkpoint's iteration T on\:
+       - rates and variable_rate tables of the checkpoint's reaction rules; the restored
+         molecules' unimolecular reaction times are drawn again when their rate changes;
+       - new reaction rules, which come after the checkpoint's;
+       - new species, release sites, visualization outputs and counts; their events
+         before T are skipped, and the files of new counts start at T;
+       - diffusion constants, custom time steps and custom space steps, set on the
+         ElementaryMoleculeType of a species, e.g.
+         model.find_elementary_molecule_type('a').diffusion_constant_3d = 1e-6;
+       - partition sizes and the other physics values of config.
+       Until initialize(), RuntimeError refuses changes to config.time_step and
+       config.surface_grid_density, the geometry, the surface classes, the names of
+       species and molecule types, and the reactants of the checkpoint's reaction rules
+       and whether they are reversible. initialize() also refuses these when they were
+       changed without a setter, e.g. a vertex changed in place; a checkpoint's reaction
+       rule that was removed, replaced or moved; and a new count that writes a file of
+       the checkpoint's counts. To change a reaction, set its rate to 0 and add a new
+       rule.
+
+       With the checkpoint's seed, initialize() continues the count files and
+       visualization files of the run that saved the checkpoint, from T on\:
        - each count file is cut back to its size at the save and appended to,
          whatever config.append_to_count_output_data is; a count file that
          doesn't exist is created and starts at T, a .gdat file with its header;
        - visualization files of iterations T and later are deleted.
        Before it changes any file, initialize() refuses with RuntimeError\:
-       - a config.seed other than the checkpoint's;
        - a count file shorter than at the save, whose rows before T are
          incomplete;
        - count files longer than at the save, or visualization files of
@@ -656,6 +679,20 @@ Model:
          the run of this seed finished; resuming would overwrite its results.
        Only the sizes of count files are compared\: a count file that another
        run wrote again after the save, at least as long, is not detected.
+
+       With another config.seed, the random number generators start from the new
+       seed, as in a run from the start, and the restored molecules' unimolecular
+       reaction times are drawn again. The count files and visualization files go
+       into the new seed's folders\: the folder of the checkpoint's seed in their
+       names, such as seed_00001, becomes the new seed's, also in the Count and
+       VizOutput objects. Each count file starts with the rows before T of the
+       checkpoint's seed, whose files stay as they are. Before it changes any file,
+       initialize() refuses with RuntimeError\:
+       - a count or a visualization output that would still write a file of the
+         checkpoint's seed, e.g. one whose name has no seed folder;
+       - a count file of the checkpoint's seed shorter than at the save;
+       - results that the new seed already has\: its run report, a count file,
+         visualization files, or a folder in its checkpoints folder.
     params:
     - name: dir
       type: str

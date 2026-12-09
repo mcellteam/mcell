@@ -70,6 +70,9 @@ public:
       throw RuntimeError("Value 'type' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("type");
+    }
     cached_data_are_uptodate = false;
     type = new_type_;
   }
@@ -84,6 +87,9 @@ public:
       throw RuntimeError("Value 'affected_complex_pattern' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
     }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("affected_complex_pattern");
+    }
     cached_data_are_uptodate = false;
     affected_complex_pattern = new_affected_complex_pattern_;
   }
@@ -97,6 +103,9 @@ public:
     if (initialized) {
       throw RuntimeError("Value 'concentration' of " + get_object_description() + " "
                          "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("concentration");
     }
     cached_data_are_uptodate = false;
     concentration = new_concentration_;
