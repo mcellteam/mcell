@@ -1383,6 +1383,13 @@ void MCell4Generator::generate_model(const bool print_failed_marker) {
   out << "# do not re-run when re-imported by a multiprocessing 'spawn' child\n";
   out << "if __name__ != '__mp_main__':\n\n";
 
+  // before custom_init_and_run or initialize(), so that every checkpoint of the
+  // run has its files; a resume through custom_resume_and_run registers it again
+  // (decision 3A of 2026-12-09)
+  out <<
+      IND4 << "if " << customization_module << " and '" << CUSTOM_SAVE_CHECKPOINT << "' in dir(" << customization_module << "):\n" <<
+      get_register_custom_save_checkpoint(IND8) << "\n";
+
   out <<
       IND4 << "if " << customization_module << " and '" << CUSTOM_INIT_AND_RUN << "' in dir(" << customization_module << "):\n" <<
       IND8 << customization_module << "." << CUSTOM_INIT_AND_RUN << "(" << MODEL << ")\n" <<
@@ -1448,6 +1455,8 @@ void MCell4Generator::generate_customization_template() {
   out << TEMPLATE_CUSTOM_ARGPARSE_AND_PARAMETERS << "\n";
   out << TEMPLATE_CUSTOM_CONFIG << "\n";
   out << get_template_custom_init_and_run(get_module_name(PARAMETERS)) << "\n";
+  out << get_template_custom_resume_and_run(get_module_name(PARAMETERS)) << "\n";
+  out << TEMPLATE_CUSTOM_SAVE_CHECKPOINT << "\n";
 }
 
 

@@ -217,6 +217,12 @@ void World::schedule_checkpoint_event_at_next_iteration_start(const API::Checkpo
 }
 
 
+void World::schedule_checkpoint_event_not_saved_yet(
+    const uint64_t iteration, const bool continue_simulation, const API::CheckpointSaveEventContext& ctx) {
+  schedule_checkpoint_event_at_time(scheduler, static_cast<double>(iteration), continue_simulation, ctx);
+}
+
+
 void World::check_checkpointing_signal() {
   if (signaled_checkpoint_signo == API::SIGNO_NOT_SIGNALED) {
     return;

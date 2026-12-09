@@ -66,9 +66,9 @@ public:
     append_to_vec_canonical_name(elementary_molecule_types, mt);
   }
 
-  std::shared_ptr<ElementaryMoleculeType> find_elementary_molecule_type(const std::string& name) override {
-    return vec_find_by_name(elementary_molecule_types, name);
-  }
+  // the list first, then the molecule type of a simple species, which the list
+  // holds only from Model.initialize() on
+  std::shared_ptr<ElementaryMoleculeType> find_elementary_molecule_type(const std::string& name) override;
 
 
   void load_bngl_molecule_types_and_reaction_rules(

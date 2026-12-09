@@ -41,6 +41,30 @@ std::shared_ptr<Species> Subsystem::get_species_with_id(const species_id_t id) {
 }
 
 
+// a simple species made by name, e.g. Species(name='a', diffusion_constant_3d=1e-6),
+// has a molecule type that its constructor made (Species::postprocess_in_ctor),
+// which unify_and_register_elementary_molecule_types adds to the list at
+// Model.initialize(); a type of that name in the list is the one that
+// initialize() keeps (decision 2A of the second round of 2026-12-09)
+std::shared_ptr<ElementaryMoleculeType> Subsystem::find_elementary_molecule_type(const std::string& name) {
+  std::shared_ptr<ElementaryMoleculeType> res = vec_find_by_name(elementary_molecule_types, name);
+  if (res) {
+    return res;
+  }
+  for (const std::shared_ptr<Species>& s: species) {
+    if (!s || !is_set(s->name) || !is_simple_species(s->name) || s->elementary_molecules.size() != 1 ||
+        !s->elementary_molecules[0]) {
+      continue;
+    }
+    const std::shared_ptr<ElementaryMoleculeType>& emt = s->elementary_molecules[0]->elementary_molecule_type;
+    if (emt && emt->name == name) {
+      return emt;
+    }
+  }
+  return std::shared_ptr<ElementaryMoleculeType>(nullptr);
+}
+
+
 void Subsystem::unify_and_register_elementary_molecule_types() {
   // then go through Species
   for (std::shared_ptr<Species> s: species) {

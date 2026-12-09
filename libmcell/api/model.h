@@ -30,6 +30,7 @@ namespace MCell {
 
 class World;
 class CheckpointStateReader;
+struct CheckpointState;
 
 namespace API {
 
@@ -256,6 +257,22 @@ private:
   // the folder that load_checkpoint was called with, as given
   std::string checkpoint_dir;
   bool checkpoint_loaded = false;
+
+  // the numbers of functions that the model which saved the loaded checkpoint
+  // had registered, compared with this model's when it first runs iterations or
+  // saves a checkpoint (decision 6A of 2026-12-09); compared is set then
+  struct SavedCallbackNumbers {
+    bool compared = true;
+    uint32_t rxn_callbacks = 0;
+    uint32_t mol_wall_hit_callbacks = 0;
+    uint32_t checkpoint_callbacks = 0;
+  } saved_callback_numbers;
+  // warns once for each kind of callback with fewer functions than the saved numbers
+  void warn_about_callbacks_not_registered_again();
+
+  // makes again the checkpoint requests that the run which saved the loaded
+  // checkpoint had not saved yet (decision 2A of 2026-12-09)
+  void schedule_checkpoint_requests_not_saved_yet(const CheckpointState& state);
 
   // the model as load_checkpoint found it, so that initialize() can tell what
   // was added or changed between them (decisions 9A and 10B of 2026-12-08)

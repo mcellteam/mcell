@@ -185,6 +185,11 @@ public:
   // Model.initialize()
   void register_checkpoint_callback(const checkpoint_callback_function_t func, py::object context);
 
+  // how many functions are registered, recorded in a checkpoint as the numbers above
+  size_t get_num_checkpoint_callbacks() const {
+    return checkpoint_callbacks.size();
+  }
+
   // calls the functions registered with Model.register_checkpoint_callback for a
   // checkpoint that MCell has written into the temporary folder info->dir; takes
   // the GIL, which the thread may hold already (Model.save_checkpoint between calls

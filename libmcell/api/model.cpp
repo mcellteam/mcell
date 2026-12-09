@@ -531,6 +531,9 @@ void Model::initialize(const bool print_copyright) {
   // convert also rng state checkpointed molecules, or restore the state that
   // load_checkpoint loaded; must be done after world initialization
   converter.convert_after_init();
+  if (checkpoint_loaded) {
+    schedule_checkpoint_requests_not_saved_yet(checkpoint_state->get_state());
+  }
   checkpoint_state.reset(); // closes simulation_state.bin
 
   // nothing refuses the model any more: the resumed run's count files continue
@@ -614,8 +617,44 @@ void Model::warn_about_rate_set_before_resume(
 }
 
 
+void Model::warn_about_callbacks_not_registered_again() {
+  if (saved_callback_numbers.compared) {
+    return;
+  }
+  saved_callback_numbers.compared = true;
+
+  const struct {
+    uint32_t saved;
+    size_t now;
+    const char* method_name;
+  } kinds[] = {
+      {saved_callback_numbers.rxn_callbacks, callbacks.get_num_rxn_callbacks(),
+          NAME_REGISTER_REACTION_CALLBACK},
+      {saved_callback_numbers.mol_wall_hit_callbacks, callbacks.get_num_mol_wall_hit_callbacks(),
+          NAME_REGISTER_MOL_WALL_HIT_CALLBACK},
+      {saved_callback_numbers.checkpoint_callbacks, callbacks.get_num_checkpoint_callbacks(),
+          NAME_REGISTER_CHECKPOINT_CALLBACK}
+  };
+  for (const auto& kind: kinds) {
+    if (kind.now < kind.saved) {
+      warns() <<
+          "Checkpoint " << checkpoint_dir << " was saved by a model with " << kind.saved <<
+          (kind.saved == 1 ? " function" : " functions") << " registered with " <<
+          NAME_CLASS_MODEL << "." << kind.method_name << ", and this resumed model has " << kind.now <<
+          " when it starts running. Checkpoints do not save Python functions, so a resumed model " <<
+          "must register them again, e.g. in " << CUSTOM_RESUME_AND_RUN << " of " <<
+          CUSTOMIZATION << PY_EXT << ".\n";
+    }
+  }
+}
+
+
 uint64_t Model::run_iterations(const double iterations) {
   error_if_checkpoint_callback_running(NAME_RUN_ITERATIONS);
+  if (world != nullptr) {
+    // with the GIL held, which the registrations hold too
+    warn_about_callbacks_not_registered_again();
+  }
 
   // see iterations_running; destroyed after 'release', so the flag is cleared
   // when the GIL is held again, also when an exception leaves this method
@@ -1128,6 +1167,7 @@ void Model::save_checkpoint(const std::string& custom_dir) {
   if (is_set(custom_dir)) {
     check_checkpoint_custom_dir(custom_dir, NAME_SAVE_CHECKPOINT);
   }
+  warn_about_callbacks_not_registered_again();
 
   if (iterations_running || callbacks.is_checkpoint_callback_running()) {
     // during an iteration, from a callback or from another thread: the simulation is in
@@ -1203,6 +1243,62 @@ void Model::schedule_checkpoint(
 }
 
 
+// the default folder is named for this run's seed, which another seed changes;
+// the trigger tells the method that made a request, which the save names when it
+// refuses its custom_dir
+void Model::schedule_checkpoint_requests_not_saved_yet(const CheckpointState& state) {
+  for (const CheckpointPendingRequest& request: state.pending_requests) {
+    const CheckpointTrigger trigger = static_cast<CheckpointTrigger>(request.trigger);
+    const char* method_name = nullptr;
+    if (trigger == CheckpointTrigger::SAVE_CHECKPOINT) {
+      method_name = NAME_SAVE_CHECKPOINT;
+    }
+    else if (trigger == CheckpointTrigger::SCHEDULE_CHECKPOINT) {
+      method_name = NAME_SCHEDULE_CHECKPOINT;
+    }
+    CheckpointSaveEventContext ctx = create_checkpoint_save_event_context(
+        this, world, request.has_custom_dir ? request.custom_dir : STR_UNSET, method_name, trigger);
+    ctx.requested_iteration = request.requested_iteration;
+    world->schedule_checkpoint_event_not_saved_yet(request.iteration, request.continue_simulation, ctx);
+  }
+}
+
+
+// refuses a checkpoint whose Python files were changed or removed after the
+// save; simulation_state.bin holds their sizes and XXH64 checksums (DESIGN
+// §3.3, decided 2026-12-02)
+static void check_checkpoint_python_files(const std::string& dir, const CheckpointState& state) {
+  namespace fs = std::filesystem;
+  std::vector<std::string> changed;
+  for (const CheckpointFileChecksum& fc: state.file_checksums) {
+    const fs::path path = fs::path(dir) / fc.name;
+    std::error_code ec;
+    if (!fs::is_regular_file(path, ec)) {
+      changed.push_back(fc.name + " (missing)");
+      continue;
+    }
+    uint64_t size = 0;
+    const uint64_t hash = xxh64_of_file(path.string(), size);
+    if (size != fc.size || hash != fc.xxh64) {
+      changed.push_back(fc.name);
+    }
+  }
+  if (changed.empty()) {
+    return;
+  }
+  std::sort(changed.begin(), changed.end());
+  std::string changed_files;
+  for (const std::string& name: changed) {
+    changed_files += (changed_files.empty() ? "" : ", ") + name;
+  }
+  throw RuntimeError(
+      S("Checkpoint ") + dir + " was modified after it was saved, changed files: " + changed_files + ". " +
+      "A modified checkpoint cannot be resumed, undo the edits. " +
+      "Any change to the resumed model must be made in " + CUSTOMIZATION + PY_EXT +
+      ", through " + CUSTOM_RESUME_AND_RUN + ".");
+}
+
+
 void Model::load_checkpoint(const std::string& dir) {
   if (initialized) {
     throw RuntimeError(S(NAME_CLASS_MODEL) + "." + NAME_LOAD_CHECKPOINT +
@@ -1228,6 +1324,10 @@ void Model::load_checkpoint(const std::string& dir) {
   // reads the header and the tables; initialize() reads the molecules
   std::shared_ptr<CheckpointStateReader> reader = make_shared<CheckpointStateReader>(state_file.string());
   const CheckpointState& state = reader->get_state();
+  // the state file's own checksum, then those of the Python files that it holds
+  // (decision 7A of 2026-12-09)
+  reader->check_trailer();
+  check_checkpoint_python_files(dir, state);
 
   if (state.vertices_moved) {
     throw RuntimeError(S("Checkpoint ") + dir + " cannot be resumed, vertices of its geometry were " +
@@ -1240,6 +1340,11 @@ void Model::load_checkpoint(const std::string& dir) {
   checkpoint_state = reader;
   checkpoint_dir = dir;
   checkpoint_loaded = true;
+
+  saved_callback_numbers.compared = false;
+  saved_callback_numbers.rxn_callbacks = state.num_rxn_callbacks;
+  saved_callback_numbers.mol_wall_hit_callbacks = state.num_mol_wall_hit_callbacks;
+  saved_callback_numbers.checkpoint_callbacks = state.num_checkpoint_callbacks;
 
   record_model_at_load_checkpoint();
   mark_objects_kept_from_checkpoint();

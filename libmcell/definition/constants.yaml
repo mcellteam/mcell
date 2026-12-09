@@ -323,16 +323,17 @@ enums:
       value: 4
       
   - name: CheckpointTrigger
-    doc: What asked for a checkpoint, see CheckpointInfo.triggers.
+    doc: |
+      What asked for a checkpoint, see CheckpointInfo.triggers. A request that was not
+      saved yet when a checkpoint was saved, and that a simulation resumed from it makes
+      again, keeps its trigger.
     values:
     - name: SAVE_CHECKPOINT
       value: 0
       doc: Model.save_checkpoint.
     - name: SCHEDULE_CHECKPOINT
       value: 1
-      doc: |
-        Model.schedule_checkpoint. The requests not saved yet that a checkpoint's model.py makes
-        again on a resume are such calls too.
+      doc: Model.schedule_checkpoint.
     - name: SIGUSR1
       value: 2
       doc: the signal SIGUSR1, which saves and continues.

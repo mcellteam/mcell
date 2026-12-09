@@ -10,6 +10,7 @@
 ******************************************************************************/
 
 #include <algorithm>
+#include <cmath>
 #include <unordered_set>
 
 #include "api/python_exporter.h"
@@ -242,57 +243,22 @@ std::string PythonExporter::export_model(
   gen_assign(out, MODEL, NAME_COUNTS, observables_prefix + NAME_COUNTS);
   out << "\n";
 
-  // checkpoint-specific config and the saved state, from simulation_state.bin
-  // in the directory of this model.py; load_checkpoint also sets
-  // config.initial_iteration and config.initial_time
-  out << make_section_comment("saved simulation state and checkpoint config");
+  // checkpoint-specific config; Model.load_checkpoint, called by the section below,
+  // sets config.initial_iteration and config.initial_time from simulation_state.bin
+  // in the directory of this model.py
+  out << make_section_comment("checkpoint config");
   gen_assign(out, MODEL, NAME_CONFIG, NAME_APPEND_TO_COUNT_OUTPUT_DATA, true);
-  gen_method_call(out, MODEL, NAME_LOAD_CHECKPOINT, "os.path.dirname(os.path.abspath(__file__))");
   out << "\n";
 
-  // the only section with this comment, customization code may replace everything from it on
+  // the load and the run, through the hooks of the model's customization.py
+  // (decision 1A of 2026-12-09, DESIGN §8.3); the checkpoint requests not saved
+  // yet are in simulation_state.bin, Model.initialize makes them again
   out << make_section_comment("resume simulation");
-  gen_method_call(out, MODEL, NAME_INITIALIZE);
-  out << "\n";
-
-  export_checkpoint_iterations(out);
-
-  gen_method_call(
-      out, MODEL, NAME_RUN_ITERATIONS,
-      S(MODEL) + "." + NAME_CONFIG + "." + NAME_TOTAL_ITERATIONS + " - " +
-      S(MODEL) + "." + NAME_CONFIG + "." + NAME_INITIAL_ITERATION);
-  gen_method_call(out, MODEL, NAME_END_SIMULATION);
+  out << get_checkpoint_resume_code();
   out.close();
   return MODEL;
 }
 
-
-void PythonExporter::export_checkpoint_iterations(std::ostream& out) {
-
-  vector<BaseEvent*> checkpoint_events;
-  world->scheduler.get_all_events_with_type_index(
-      EVENT_TYPE_INDEX_CALL_START_ITERATION_CHECKPOINT, checkpoint_events);
-
-  for (auto be: checkpoint_events) {
-    auto ce = dynamic_cast<CustomFunctionCallEvent<CheckpointSaveEventContext>*>(be);
-
-    bool arg2_nondefault = !ce->return_from_run_n_iterations;
-    bool arg3_nondefault = !ce->function_arg.append_it_to_dir; // with custom dir, this is false
-
-    out << MODEL << "." << NAME_SCHEDULE_CHECKPOINT << "(\n";
-    // a comma follows when continue_simulation or custom_dir is written
-    gen_param(out, NAME_ITERATION, ce->event_time, arg2_nondefault || arg3_nondefault);
-
-    if (arg2_nondefault) {
-      gen_param(out, NAME_CONTINUE_SIMULATION, !ce->return_from_run_n_iterations, arg3_nondefault);
-    }
-
-    if (arg3_nondefault) {
-      gen_param(out, NAME_CUSTOM_DIR, ce->function_arg.dir_prefix, true);
-    }
-    out << ")\n";
-  }
-}
 
 // the geometry object and the index in it of a partition's wall, as the
 // tables of simulation_state.bin refer to them
@@ -419,6 +385,33 @@ void PythonExporter::write_simulation_state() {
   state.vertices_moved = p.get_vertex_moves_count() != 0;
   state.num_rxn_callbacks = world->callbacks.get_num_rxn_callbacks();
   state.num_mol_wall_hit_callbacks = world->callbacks.get_num_mol_wall_hit_callbacks();
+  state.num_checkpoint_callbacks = world->callbacks.get_num_checkpoint_callbacks();
+
+  // the checkpoint requests that are not saved yet, in the order of the scheduler's
+  // calendar, into which it first takes the requests not taken up yet; a save at the
+  // start of an iteration has taken that iteration's requests out of it already
+  // (save_checkpoint_func)
+  std::vector<BaseEvent*> checkpoint_events;
+  world->scheduler.get_all_events_with_type_index(
+      EVENT_TYPE_INDEX_CALL_START_ITERATION_CHECKPOINT, checkpoint_events);
+  for (const BaseEvent* be: checkpoint_events) {
+    const auto* ce = dynamic_cast<const CustomFunctionCallEvent<CheckpointSaveEventContext>*>(be);
+    release_assert(ce != nullptr);
+    release_assert(ce->event_time >= 0 && ce->event_time == std::floor(ce->event_time) &&
+        "A checkpoint request is for the start of an iteration");
+    CheckpointPendingRequest request;
+    request.iteration = static_cast<uint64_t>(ce->event_time);
+    request.requested_iteration = ce->function_arg.requested_iteration;
+    request.trigger = static_cast<int32_t>(ce->function_arg.trigger);
+    request.continue_simulation = !ce->return_from_run_n_iterations;
+    // a custom folder has append_it_to_dir false, the default one keeps the prefix
+    // of this run's seed, which a resume names for its own
+    request.has_custom_dir = !ce->function_arg.append_it_to_dir;
+    if (request.has_custom_dir) {
+      request.custom_dir = ce->function_arg.dir_prefix;
+    }
+    state.pending_requests.push_back(request);
+  }
 
   for (const char* name: {SUBSYSTEM, GEOMETRY, INSTANTIATION, OBSERVABLES, MODEL}) {
     CheckpointFileChecksum fc;

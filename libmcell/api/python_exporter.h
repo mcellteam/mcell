@@ -46,7 +46,6 @@ private:
       const std::string& subsystem_name,
       const std::string& instantiation_name,
       const std::string& observables_name);
-  void export_checkpoint_iterations(std::ostream& out);
 
   // simulation_state.bin, with the checksums of the Python files written before it
   void write_simulation_state();

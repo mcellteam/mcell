@@ -198,14 +198,15 @@ CheckpointTrigger
 =================
 
 
-  | What asked for a checkpoint, see CheckpointInfo.triggers.
+  | What asked for a checkpoint, see CheckpointInfo.triggers. A request that was not
+  | saved yet when a checkpoint was saved, and that a simulation resumed from it makes
+  | again, keeps its trigger.
 
 * | **SAVE_CHECKPOINT** = 0
   | Model.save_checkpoint.
 
 * | **SCHEDULE_CHECKPOINT** = 1
-  | Model.schedule_checkpoint. The requests not saved yet that a checkpoint's model.py makes
-  | again on a resume are such calls too.
+  | Model.schedule_checkpoint.
 
 * | **SIGUSR1** = 2
   | the signal SIGUSR1, which saves and continues.

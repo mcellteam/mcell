@@ -693,11 +693,15 @@ schedule_checkpoint (iteration: int=0, continue_simulation: bool=False, custom_d
   | saved yet are dropped. The simulation can go on with another call of
   | Model.run_iterations.
   | 
-  | Checkpoints asked for at later iterations and not saved yet are written into
-  | the saved model.py as schedule_checkpoint calls, so a simulation resumed from
-  | this checkpoint saves them as well. See also Model.save_checkpoint, which saves
-  | at once between calls of Model.run_iterations. The signals SIGUSR1, SIGUSR2
-  | and SIGALRM request a checkpoint as iteration = 0 does.
+  | Requests for later iterations that are not saved yet are saved with the
+  | checkpoint. A simulation resumed from it makes them again at
+  | Model.initialize(), so it saves those checkpoints too and stops where one of
+  | them has continue_simulation=False. A script that resumes the simulation
+  | itself need not ask for them again; a checkpoint asked for again is still
+  | saved once, but checkpoints saved before it list both requests. See also
+  | Model.save_checkpoint, which saves at once between calls of
+  | Model.run_iterations. The signals SIGUSR1, SIGUSR2 and SIGALRM request a
+  | checkpoint as iteration = 0 does.
 
 * | iteration: int = 0
   | N > 0 asks for the start of iteration N\:
@@ -765,8 +769,17 @@ load_checkpoint (dir: str)
   | it is called, the model must hold the checkpoint's definitions, and changes for the
   | resumed run come after the call. The checkpoint's model.py builds the model from the
   | checkpoint's own files and then calls this method; a script that builds the model
-  | itself must do the same.
-  | It must be called before initialize().
+  | itself must do the same. Then the checkpoint's model.py calls
+  | custom_resume_and_run(model, checkpoint_dir) of the model's customization.py when
+  | that defines it, which makes the changes for the resumed run, calls initialize()
+  | and runs the simulation; otherwise it calls initialize() and runs the remaining
+  | iterations itself.
+  | It must be called before initialize(). It refuses with RuntimeError a checkpoint
+  | that was changed after it was saved\: a changed or missing model.py, subsystem.py,
+  | geometry.py, instantiation.py or observables.py, whose checksums
+  | simulation_state.bin holds, or a damaged simulation_state.bin. Changes for the
+  | resumed run are made after this call instead, e.g. in custom_resume_and_run of
+  | customization.py.
   | 
   | Between this call and initialize(), the model may be changed, and the changes
   | apply from the checkpoint's iteration T on\:
@@ -816,6 +829,11 @@ load_checkpoint (dir: str)
   | - a count file of the checkpoint's seed shorter than at the save;
   | - results that the new seed already has\: its run report, a count file,
   |   visualization files, or a folder in its checkpoints folder.
+  | 
+  | Checkpoints do not save callbacks\: when the resumed model first runs
+  | iterations or saves a checkpoint, a warning says so if it has fewer functions
+  | registered with register_reaction_callback, register_mol_wall_hit_callback or
+  | register_checkpoint_callback than the model that saved the checkpoint.
 
 * | dir: str
   | Checkpoint directory, e.g. 'checkpoints/seed_00001/it_06000'.
@@ -900,8 +918,12 @@ find_elementary_molecule_type (name: str) -> ElementaryMoleculeType
 -------------------------------------------------------------------
 
 
-  | Find an ElementaryMoleculeType object using name in the elementary_molecule_types list. 
-  | Returns None if no such elementary molecule type is found.
+  | Find an ElementaryMoleculeType object using name in the elementary_molecule_types list.
+  | When the list has none, it looks for one of that name among the molecule types of
+  | the simple species, e.g. the one made by Species(name='a', diffusion_constant_3d=1e-6),
+  | which Model.initialize() adds to the list. Changes to it, e.g. of diffusion_constant_3d,
+  | apply to the species.
+  | Returns None when neither the list nor a simple species has a molecule type of that name.
 
 * | name: str
 

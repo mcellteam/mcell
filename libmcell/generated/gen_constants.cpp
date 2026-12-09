@@ -166,7 +166,7 @@ void define_pybinding_enums(py::module_& m) {
   m.attr("SSA") = BNGSimulationMethod::SSA;
   m.attr("PLA") = BNGSimulationMethod::PLA;
   m.attr("NF") = BNGSimulationMethod::NF;
-  py::enum_<CheckpointTrigger>(m, "CheckpointTrigger", py::is_arithmetic(), "What asked for a checkpoint, see CheckpointInfo.triggers.\n- SAVE_CHECKPOINT: Model.save_checkpoint.\n- SCHEDULE_CHECKPOINT: Model.schedule_checkpoint. The requests not saved yet that a checkpoint's model.py makes\nagain on a resume are such calls too.\n\n- SIGUSR1: the signal SIGUSR1, which saves and continues.\n- SIGUSR2: the signal SIGUSR2, which saves and stops.\n- SIGALRM: the signal SIGALRM, which saves and stops, or continues when config.continue_after_sigalrm\nis True.\n\n")
+  py::enum_<CheckpointTrigger>(m, "CheckpointTrigger", py::is_arithmetic(), "What asked for a checkpoint, see CheckpointInfo.triggers. A request that was not\nsaved yet when a checkpoint was saved, and that a simulation resumed from it makes\nagain, keeps its trigger.\n\n- SAVE_CHECKPOINT: Model.save_checkpoint.\n- SCHEDULE_CHECKPOINT: Model.schedule_checkpoint.\n- SIGUSR1: the signal SIGUSR1, which saves and continues.\n- SIGUSR2: the signal SIGUSR2, which saves and stops.\n- SIGALRM: the signal SIGALRM, which saves and stops, or continues when config.continue_after_sigalrm\nis True.\n\n")
     .value("SAVE_CHECKPOINT", CheckpointTrigger::SAVE_CHECKPOINT)
     .value("SCHEDULE_CHECKPOINT", CheckpointTrigger::SCHEDULE_CHECKPOINT)
     .value("SIGUSR1", CheckpointTrigger::SIGUSR1_)

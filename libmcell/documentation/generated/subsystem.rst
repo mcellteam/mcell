@@ -838,8 +838,12 @@ find_elementary_molecule_type (name: str) -> ElementaryMoleculeType
 -------------------------------------------------------------------
 
 
-  | Find an ElementaryMoleculeType object using name in the elementary_molecule_types list. 
-  | Returns None if no such elementary molecule type is found.
+  | Find an ElementaryMoleculeType object using name in the elementary_molecule_types list.
+  | When the list has none, it looks for one of that name among the molecule types of
+  | the simple species, e.g. the one made by Species(name='a', diffusion_constant_3d=1e-6),
+  | which Model.initialize() adds to the list. Changes to it, e.g. of diffusion_constant_3d,
+  | apply to the species.
+  | Returns None when neither the list nor a simple species has a molecule type of that name.
 
 * | name: str
 

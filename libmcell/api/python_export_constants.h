@@ -34,6 +34,8 @@ const char* const MODEL = "model";
 const char* const CUSTOM_ARGPARSE_AND_PARAMETERS = "custom_argparse_and_parameters";
 const char* const CUSTOM_CONFIG = "custom_config";
 const char* const CUSTOM_INIT_AND_RUN = "custom_init_and_run";
+const char* const CUSTOM_RESUME_AND_RUN = "custom_resume_and_run";
+const char* const CUSTOM_SAVE_CHECKPOINT = "custom_save_checkpoint";
 
 const char* const PARAMETER_OVERRIDES = "parameter_overrides";
 const char* const NOT_DEFINED = "not_defined";
@@ -139,6 +141,13 @@ std::string get_customization_import(const std::string& customization_module);
 std::string get_argparse_w_customization_begin(const std::string& customization_module);
 std::string get_argparse_checkpoint_iteration();
 std::string get_resume_from_checkpoint_code();
+// the end of a checkpoint's model.py: the load, the warnings of decisions 3A and 3B
+// of 2026-12-01, and the run of the case that the model's customization.py chooses
+// (DESIGN §8.3, decision 1A of 2026-12-09)
+std::string get_checkpoint_resume_code();
+// registers customization.custom_save_checkpoint(model, info) as a checkpoint
+// function, each line starting with indent
+std::string get_register_custom_save_checkpoint(const std::string& indent);
 std::string get_argparse_w_customization_end();
 std::string get_user_defined_configuration(const std::string& customization_module);
 std::string get_abs_path(const std::string file);
@@ -164,13 +173,35 @@ const char* const TEMPLATE_CUSTOM_CONFIG =
     "def custom_config(model):\n"
     "    # When uncommented, this function is called to set custom\n"
     "    # model configuration.\n"
-    "    # It is executed after basic parameter setup is done and \n"
-    "    # before any components are added to the model. \n"
+    "    # It is executed after the components defined in CellBlender were added\n"
+    "    # to the model, before the model is initialized. It is not called when\n"
+    "    # the model resumes from a checkpoint, whose files hold the changes it made.\n"
+    "    pass\n"
+    "\"\"\"\n"
+;
+
+const char* const TEMPLATE_CUSTOM_SAVE_CHECKPOINT =
+    "\"\"\"\n"
+    "def custom_save_checkpoint(model, info):\n"
+    "    # When uncommented, this function is called each time a checkpoint is\n"
+    "    # saved: in a fresh run, and in a run resumed through\n"
+    "    # custom_resume_and_run. model.py registers it, so don't register it\n"
+    "    # yourself.\n"
+    "    # It is called after MCell has written its files into info.dir, a\n"
+    "    # temporary folder, and before the folder gets its name, so the files it\n"
+    "    # writes into info.dir become part of the checkpoint; info.iteration and\n"
+    "    # info.time say where the checkpoint was saved.\n"
+    "    # info is an m.CheckpointInfo; the API reference documents its items:\n"
+    "    # dir, iteration, time, continue_simulation and triggers.\n"
+    "    # Save here what MCell does not save, e.g. the state of a coupled\n"
+    "    # simulator, the run loop's variables and the context objects of\n"
+    "    # callbacks; custom_resume_and_run reads them from checkpoint_dir.\n"
     "    pass\n"
     "\"\"\"\n"
 ;
 
 std::string get_template_custom_init_and_run(const std::string& parameters_module);
+std::string get_template_custom_resume_and_run(const std::string& parameters_module);
 
 } // namespace API
 } // namespace MCell

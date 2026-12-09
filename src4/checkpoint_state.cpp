@@ -208,6 +208,17 @@ CheckpointStateWriter::CheckpointStateWriter(const std::string& file_name_, cons
   b.put(static_cast<std::uint8_t>(state.vertices_moved ? 1 : 0));
   b.put(state.num_rxn_callbacks);
   b.put(state.num_mol_wall_hit_callbacks);
+  b.put(state.num_checkpoint_callbacks);
+
+  b.put(static_cast<std::uint32_t>(state.pending_requests.size()));
+  for (const CheckpointPendingRequest& r: state.pending_requests) {
+    b.put(r.iteration);
+    b.put(r.requested_iteration);
+    b.put(r.trigger);
+    b.put(static_cast<std::uint8_t>(r.continue_simulation ? 1 : 0));
+    b.put(static_cast<std::uint8_t>(r.has_custom_dir ? 1 : 0));
+    b.put_string(r.custom_dir);
+  }
 
   b.put(static_cast<std::uint32_t>(state.file_checksums.size()));
   for (const CheckpointFileChecksum& fc: state.file_checksums) {
@@ -338,10 +349,10 @@ public:
 
 
 CheckpointStateReader::CheckpointStateReader(const std::string& file_name_)
-  : file_name(file_name_), num_molecules_read(0) {
+  : file_name(file_name_), file_size(0), num_molecules_read(0) {
 
   std::error_code ec;
-  const std::uint64_t file_size = fs::file_size(file_name, ec);
+  file_size = fs::file_size(file_name, ec);
   if (ec) {
     throw std::runtime_error("Could not read checkpoint file " + file_name + ".");
   }
@@ -444,6 +455,17 @@ CheckpointStateReader::CheckpointStateReader(const std::string& file_name_)
   state.vertices_moved = r.get_bool();
   state.num_rxn_callbacks = r.get<std::uint32_t>();
   state.num_mol_wall_hit_callbacks = r.get<std::uint32_t>();
+  state.num_checkpoint_callbacks = r.get<std::uint32_t>();
+
+  state.pending_requests.resize(r.get_table_size(r.get<std::uint32_t>(), 8 + 8 + 4 + 1 + 1 + 4));
+  for (CheckpointPendingRequest& pr: state.pending_requests) {
+    pr.iteration = r.get<std::uint64_t>();
+    pr.requested_iteration = r.get<std::uint64_t>();
+    pr.trigger = r.get<std::int32_t>();
+    pr.continue_simulation = r.get_bool();
+    pr.has_custom_dir = r.get_bool();
+    pr.custom_dir = r.get_string();
+  }
 
   state.file_checksums.resize(r.get_table_size(r.get<std::uint32_t>(), 4 + 8 + 8));
   for (CheckpointFileChecksum& fc: state.file_checksums) {
@@ -463,6 +485,36 @@ CheckpointStateReader::CheckpointStateReader(const std::string& file_name_)
         "Checkpoint file " + file_name + " is incomplete or damaged, it has " +
         std::to_string(file_size) + " bytes instead of " +
         std::to_string(r.offset + state.num_molecules * MOLECULE_RECORD_SIZE + TRAILER_SIZE) + ".");
+  }
+}
+
+
+void CheckpointStateReader::check_trailer() const {
+  // the constructor checked that the file holds the trailer
+  std::ifstream f(file_name, std::ios::binary);
+  if (!f) {
+    throw std::runtime_error("Could not read checkpoint file " + file_name + ".");
+  }
+  Xxh64 hash(0);
+  std::vector<char> buffer(1 << 16);
+  std::uint64_t left = file_size - TRAILER_SIZE;
+  while (left > 0) {
+    const std::size_t n = static_cast<std::size_t>(std::min<std::uint64_t>(left, buffer.size()));
+    f.read(buffer.data(), static_cast<std::streamsize>(n));
+    if (!f) {
+      throw std::runtime_error("Could not read checkpoint file " + file_name + ".");
+    }
+    hash.update(buffer.data(), n);
+    left -= n;
+  }
+  std::array<unsigned char, TRAILER_SIZE> trailer;
+  f.read(reinterpret_cast<char*>(trailer.data()), static_cast<std::streamsize>(trailer.size()));
+  if (!f) {
+    throw std::runtime_error("Could not read checkpoint file " + file_name + ".");
+  }
+  if (load<std::uint64_t>(trailer.data()) != hash.digest()) {
+    throw std::runtime_error(
+        "Checkpoint file " + file_name + " is damaged, its contents do not match the checksum saved with it.");
   }
 }
 

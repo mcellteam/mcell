@@ -19,7 +19,8 @@
 // simulated, the pairs of surface molecules that bind walls together, the
 // volumes counted for volume molecules, the positions in
 // variable-rate tables, the reaction-count totals and the sizes of the count
-// files, and the XXH64 checksums of the checkpoint's Python files and of this
+// files, the numbers of registered callbacks, the checkpoint requests not saved
+// yet, and the XXH64 checksums of the checkpoint's Python files and of this
 // file's own contents.
 //
 // Values are written as they are in memory, so they are exact: times and
@@ -36,6 +37,7 @@
 //   the tables: species and the next species ID, geometry objects, counted
 //   volumes, variable rates, counts with the sizes of their files
 //   the moved-vertices flag and the numbers of registered callbacks
+//   the checkpoint requests not saved yet
 //   the checksums of the checkpoint's Python files
 //   the number of molecules, then one fixed-size record per molecule
 //   trailer: the XXH64 hash of all bytes before it
@@ -59,8 +61,9 @@
 namespace MCell {
 
 // the format version this MCell writes and reads; version 2 added the sizes of
-// the count files
-constexpr std::uint32_t CHECKPOINT_STATE_FORMAT_VERSION = 2;
+// the count files, version 3 the number of checkpoint functions and the
+// checkpoint requests not saved yet
+constexpr std::uint32_t CHECKPOINT_STATE_FORMAT_VERSION = 3;
 
 // an index into a table of the file that refers to nothing
 constexpr std::uint32_t CHECKPOINT_INDEX_NONE = UINT32_MAX;
@@ -117,6 +120,23 @@ struct CheckpointCount {
   std::uint64_t file_size = 0;
 };
 
+// a checkpoint request that the run had not saved yet when it saved this
+// checkpoint (Model.schedule_checkpoint for a later iteration, or a request
+// not taken up yet); a resumed run makes it again at Model.initialize()
+struct CheckpointPendingRequest {
+  // the start of the iteration at which it is saved, as the scheduler holds it
+  std::uint64_t iteration = 0;
+  // the iteration Model.schedule_checkpoint was called for, 0 when the request
+  // named none (CheckpointSaveEventContext::requested_iteration)
+  std::uint64_t requested_iteration = 0;
+  std::int32_t trigger = 0; // API::CheckpointTrigger, which also tells the method that made it
+  bool continue_simulation = true;
+  // false for the default folder checkpoints/seed_<seed>/it_<iteration>, which a
+  // resumed run names for its own seed
+  bool has_custom_dir = false;
+  std::string custom_dir;
+};
+
 struct CheckpointFileChecksum {
   std::string name; // file name in the checkpoint directory
   std::uint64_t size = 0;
@@ -156,8 +176,15 @@ struct CheckpointState {
   std::vector<CheckpointCount> counts;
 
   bool vertices_moved = false;
+  // the functions registered with Model.register_reaction_callback,
+  // Model.register_mol_wall_hit_callback and Model.register_checkpoint_callback,
+  // which a resumed run must register again
   std::uint32_t num_rxn_callbacks = 0;
   std::uint32_t num_mol_wall_hit_callbacks = 0;
+  std::uint32_t num_checkpoint_callbacks = 0;
+
+  // in the order the scheduler holds them
+  std::vector<CheckpointPendingRequest> pending_requests;
 
   std::vector<CheckpointFileChecksum> file_checksums;
 
@@ -222,8 +249,12 @@ private:
 class CheckpointStateReader {
 public:
   // opens the file, checks its header and its length, and reads everything
-  // except the molecules; the trailer's hash isn't checked
+  // except the molecules; the trailer's hash is checked by check_trailer
   explicit CheckpointStateReader(const std::string& file_name_);
+
+  // reads the whole file again and refuses it when the XXH64 hash of its bytes
+  // before the trailer is not the hash in the trailer
+  void check_trailer() const;
 
   const std::string& get_file_name() const {
     return file_name;
@@ -239,6 +270,7 @@ public:
 
 private:
   std::string file_name;
+  std::uint64_t file_size;
   std::ifstream in;
   CheckpointState state;
   std::uint64_t num_molecules_read;

@@ -98,6 +98,11 @@ public:
   // and the simulation continues
   void schedule_checkpoint_event_at_next_iteration_start(const API::CheckpointSaveEventContext& ctx);
 
+  // for a request that the run which saved the loaded checkpoint had not saved yet: at the
+  // start of the iteration that the request had then, 0 included
+  void schedule_checkpoint_event_not_saved_yet(
+      const uint64_t iteration, const bool continue_simulation, const API::CheckpointSaveEventContext& ctx);
+
   // -------------- diverse getters -----------------------------
   const SimulationConfig& get_config() {
     return config;
