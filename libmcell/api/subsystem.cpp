@@ -65,6 +65,32 @@ std::shared_ptr<ElementaryMoleculeType> Subsystem::find_elementary_molecule_type
 }
 
 
+namespace {
+
+// a species' molecule type with values whose components differ from those of the
+// list's type of that name, which has no values (decision 4A of 2026-12-14)
+std::string get_components_differ_message(
+    const ElementaryMoleculeType& listed, const ElementaryMoleculeType& own, const Species& s) {
+  const std::string type_name = "'" + listed.name + "'";
+  const std::string species_name =
+      S(NAME_CLASS_SPECIES) + " '" + (is_set(s.name) ? s.name : s.to_bngl_str()) + "'";
+  return
+      "Molecule type " + type_name + " is defined twice with different components: as " +
+      listed.to_bngl_str() + " in " + NAME_ELEMENTARY_MOLECULE_TYPES + ", with no diffusion " +
+      "constant or other value set, and as " + own.to_bngl_str() + " in " + species_name +
+      ", with values set. " + NAME_CLASS_MODEL + "." + NAME_INITIALIZE + "() cannot use the " +
+      "species' definition, because the components of " + type_name + " would change. Set the " +
+      "values through " + NAME_CLASS_MODEL + "." + NAME_FIND_ELEMENTARY_MOLECULE_TYPE + "('" +
+      listed.name + "') instead, which returns the molecule type in " +
+      NAME_ELEMENTARY_MOLECULE_TYPES + "." +
+      "\nIn " + NAME_ELEMENTARY_MOLECULE_TYPES + ":\n" + listed.to_str() +
+      "\nIn " + species_name + ":\n" + own.to_str() + ".\n" +
+      "-- end of error message reporting existence of two objects with identical names --";
+}
+
+} // namespace
+
+
 void Subsystem::unify_and_register_elementary_molecule_types() {
   // then go through Species
   for (std::shared_ptr<Species> s: species) {
@@ -121,6 +147,12 @@ void Subsystem::unify_and_register_elementary_molecule_types() {
         if ((*it_name_eq)->all_numerical_attributes_are_unset() &&
             !emt->all_numerical_attributes_are_unset()
         ) {
+          // only with the same components, which the canonical names compare: a simple
+          // species' own type has none, and replacing a type with components by it would
+          // drop them without a message (decision 4A of 2026-12-14, TODO §13.19)
+          if (emt->get_canonical_name() != (*it_name_eq)->get_canonical_name()) {
+            throw ValueError(get_components_differ_message(**it_name_eq, *emt, *s));
+          }
           // update the one in elementary_molecule_types using the Species object
           *it_name_eq = emt;
           continue;

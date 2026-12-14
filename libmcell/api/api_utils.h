@@ -98,10 +98,13 @@ void append_to_vec_canonical_name(
 
     }
 
-    // also check, if name is set, that I cannot have different objects with the same name
+    // also check, if name is set, that I cannot have different objects with the same name;
+    // the message shows both, as the one above does (decision 4A of 2026-12-14)
     if (is_set(item->name) && item->name == existing->name && !are_equal) {
       throw ValueError(
-          "Adding object of " + name_in_msg + " caused an error, object with the same name is already present but it is different."
+          "Adding " + name_in_msg + " caused an error, object with the same name is already present but it is different, "
+          "\nexisting:\n" + existing->to_str() + "\nvs. new:\n " + item->to_str() + ".\n"
+          "-- end of error message reporting existence of two objects with identical names --"
       );
     }
   }
