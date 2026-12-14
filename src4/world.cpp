@@ -376,8 +376,7 @@ void World::init_simulation(const double start_time) {
   // initialize timing
   previous_progress_report_time = chrono::steady_clock::now();
   previous_buffer_flush_time = previous_progress_report_time;
-  reset_rusage(&sim_start_time);
-  getrusage(RUSAGE_SELF, &sim_start_time);
+  start_simulation_cpu_time();
 
   // iteration counter to report progress
   previous_iteration = 0;
@@ -399,6 +398,12 @@ void World::init_simulation(const double start_time) {
   }
 
   simulation_initialized = true;
+}
+
+
+void World::start_simulation_cpu_time() {
+  reset_rusage(&sim_start_time);
+  getrusage(RUSAGE_SELF, &sim_start_time);
 }
 
 
@@ -663,16 +668,24 @@ void World::end_simulation(const bool print_final_report) {
 
     stats.print_report(config.get_warnings_report_file_name());
 
-    // report final time
+    // report final time; the initialization counts from the start of the process
+    // until start_simulation_cpu_time, as MCell3's does (decision 1B of 2026-12-14)
     rusage run_time;
     reset_rusage(&run_time);
     getrusage(RUSAGE_SELF, &run_time);
+    cout << "Initialization CPU time = "
+      << tosecs(sim_start_time.ru_utime) <<  " (user) and "
+      << tosecs(sim_start_time.ru_stime) <<  " (system)\n";
     cout << "Simulation CPU time = "
       << tosecs(run_time.ru_utime) - tosecs(sim_start_time.ru_utime) <<  " (user) and "
       << tosecs(run_time.ru_stime) - tosecs(sim_start_time.ru_stime) <<  " (system)\n";
-    cout << "Simulation CPU time without iteration 0 = "
-      << tosecs(run_time.ru_utime) - tosecs(it1_start_time.ru_utime) <<  " (user) and "
-      << tosecs(run_time.ru_stime) - tosecs(it1_start_time.ru_stime) <<  " (system)\n";
+    // not set when the run's first iteration comes after iteration 1, as on a resume from
+    // a checkpoint saved after it; MCell3 prints no such line then either
+    if (it1_start_time_set) {
+      cout << "Simulation CPU time without iteration 0 = "
+        << tosecs(run_time.ru_utime) - tosecs(it1_start_time.ru_utime) <<  " (user) and "
+        << tosecs(run_time.ru_stime) - tosecs(it1_start_time.ru_stime) <<  " (system)\n";
+    }
 
     // and warnings
     bng_engine.get_config().print_final_warnings();

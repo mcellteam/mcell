@@ -65,6 +65,12 @@ public:
 
   void init_simulation(const double start_time);
 
+  // the CPU time that end_simulation prints as "Initialization CPU time", counted from the
+  // start of the process, ends here, and the one it prints as "Simulation CPU time" starts;
+  // init_simulation calls it, and Model.initialize() calls it again at its end, after a
+  // checkpoint's molecules are restored (decision 1B of 2026-12-14)
+  void start_simulation_cpu_time();
+
   // appends "Simulation started" or "Simulation resumed from a checkpoint" to
   // the run report; Model.initialize() calls it once nothing can refuse the
   // model, so that a refused resume leaves the report as it was

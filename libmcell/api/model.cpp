@@ -568,6 +568,10 @@ void Model::initialize(const bool print_copyright) {
       "Please acknowledge MCell in your publications.\n"
       "**********************************************************************\n\n";
   }
+
+  // the simulation's CPU time starts after all of initialize(), so that the restore of a
+  // checkpoint counts as initialization, as in MCell3 (decision 1B of 2026-12-14)
+  world->start_simulation_cpu_time();
 }
 
 
