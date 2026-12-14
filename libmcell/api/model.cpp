@@ -1350,6 +1350,8 @@ void Model::load_checkpoint(const std::string& dir) {
   saved_callback_numbers.mol_wall_hit_callbacks = state.num_mol_wall_hit_callbacks;
   saved_callback_numbers.checkpoint_callbacks = state.num_checkpoint_callbacks;
 
+  // before the marks, which then mark the list's molecule types that the species use
+  link_species_to_listed_elementary_molecule_types();
   record_model_at_load_checkpoint();
   mark_objects_kept_from_checkpoint();
 }

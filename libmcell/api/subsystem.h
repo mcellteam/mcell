@@ -86,6 +86,12 @@ public:
   // 2) all are also in the elementary_molecule_types array
   void unify_and_register_elementary_molecule_types();
 
+  // points each species' molecule type that has no values set at the list's
+  // molecule type of that name when that one has values, as the function above
+  // does at Model.initialize(); Model.load_checkpoint() calls it (decision 3A of
+  // 2026-12-14)
+  void link_species_to_listed_elementary_molecule_types();
+
   void dump() const;
 
 protected:

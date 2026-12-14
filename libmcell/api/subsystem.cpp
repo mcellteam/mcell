@@ -136,6 +136,32 @@ void Subsystem::unify_and_register_elementary_molecule_types() {
 }
 
 
+// the half of the rule above by name that keeps the list's molecule type whole: a
+// checkpoint writes its species by name, and the parse of a name gives molecule types
+// without values beside the list's types of the same names, which hold the values;
+// linked when the checkpoint is loaded, a value set through a species before
+// Model.initialize() is set on the list's type, as one set through
+// find_elementary_molecule_type is (decision 3A of 2026-12-14, TODO §13.18)
+void Subsystem::link_species_to_listed_elementary_molecule_types() {
+  for (const std::shared_ptr<Species>& s: species) {
+    if (!s) {
+      continue;
+    }
+    for (const std::shared_ptr<ElementaryMolecule>& em: s->elementary_molecules) {
+      if (!em || !em->elementary_molecule_type ||
+          !em->elementary_molecule_type->all_numerical_attributes_are_unset()) {
+        continue;
+      }
+      std::shared_ptr<ElementaryMoleculeType> listed =
+          vec_find_by_name(elementary_molecule_types, em->elementary_molecule_type->name);
+      if (listed && !listed->all_numerical_attributes_are_unset()) {
+        em->elementary_molecule_type = listed;
+      }
+    }
+  }
+}
+
+
 void Subsystem::load_bngl_molecule_types_and_reaction_rules(
     const std::string& file_name,
     const std::map<std::string, double>& parameter_overrides) {
