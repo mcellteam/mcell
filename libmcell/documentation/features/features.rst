@@ -1,13 +1,14 @@
-.. _installation_section:
+.. _features_section:
 
 *********************
 Specific API Features
 *********************
 
-This sections contains description of specific API features.
-Currently describes just dynamic geometry, but may be extended later.
+This section describes specific API features: dynamic geometry, and saving and
+resuming a simulation through checkpoints.
 
 .. toctree::
    :caption: Contents
    
    dynamic_geometry
+   checkpoint_and_resume
