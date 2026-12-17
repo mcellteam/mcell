@@ -21,8 +21,8 @@ namespace API {
 
 class Model;
 
-// generated/gen_constants.h; this declaration keeps the header light (src4/world.h
-// includes it), its underlying type is int as there
+// libmcell/generated/gen_constants.h; this declaration keeps the header light
+// (src4/world.h includes it), its underlying type is int as there
 enum class CheckpointTrigger;
 
 const int SIGNO_NOT_SIGNALED = -1;

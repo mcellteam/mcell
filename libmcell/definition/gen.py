@@ -1980,7 +1980,8 @@ def generate_vector_bindings(data_classes):
                 continue
             if t in g_enums:
                 # a list of enum values; this declaration makes the enum a complete
-                # type, with int as its underlying type, as gen_constants.h defines it
+                # type, with int as its underlying type, as
+                # libmcell/generated/gen_constants.h defines it
                 f.write('enum class ' + t + ';\n')
                 continue
             assert is_yaml_ptr_type(t)
