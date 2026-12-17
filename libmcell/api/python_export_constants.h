@@ -141,9 +141,9 @@ std::string get_customization_import(const std::string& customization_module);
 std::string get_argparse_w_customization_begin(const std::string& customization_module);
 std::string get_argparse_checkpoint_iteration();
 std::string get_resume_from_checkpoint_code();
-// the end of a checkpoint's model.py: the load, the warnings of decisions 3A and 3B
-// of 2026-12-01, and the run of the case that the model's customization.py chooses
-// (DESIGN §8.3, decision 1A of 2026-12-09)
+// the end of a checkpoint's model.py: the load, the warnings that custom_config isn't run (decision 3A of
+// 2026-12-02) and that custom_init_and_run isn't resumed without custom_resume_and_run (decision 3B of 2026-12-01),
+// and the run of the case that the model's customization.py chooses (DESIGN §8.3, decision 1A of 2026-12-09)
 std::string get_checkpoint_resume_code();
 // registers customization.custom_save_checkpoint(model, info) as a checkpoint
 // function, each line starting with indent
