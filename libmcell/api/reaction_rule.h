@@ -93,6 +93,7 @@ public:
   void set_fwd_rate(const double new_fwd_rate_) override;
   void set_rev_rate(const double new_rev_rate_) override;
   void set_variable_rate(const std::vector<std::vector<double>> new_variable_rate_) override;
+  /// refused while in_loaded_checkpoint is set, as well as after Model.initialize()
   void set_reactants(const std::vector<std::shared_ptr<Complex>> new_reactants_) override;
 
   // added methods
@@ -123,9 +124,13 @@ public:
   // model resumed with Model.checkpointed_molecules warns about these, because
   // molecules restored from such a checkpoint keep their saved unimolecular
   // reaction times
+  /// whether fwd_rate was set before Model.initialize() and now differs from the value
+  /// that its first set replaced
   bool fwd_rate_changed_before_initialize() const {
     return fwd_rate_set_before_initialize && fwd_rate != fwd_rate_replaced_before_initialize;
   }
+  /// whether rev_rate was set before Model.initialize() and now differs from the value
+  /// that its first set replaced
   bool rev_rate_changed_before_initialize() const {
     return rev_rate_set_before_initialize && rev_rate != rev_rate_replaced_before_initialize;
   }
@@ -134,13 +139,18 @@ public:
   // Model.initialize(): the values that the constructor gave; the converter builds
   // the rules of a checkpoint that Model.load_checkpoint() loaded with these, the
   // checkpoint's rates, and applies the values set since after the restore
-  // (decision 8B of 2026-12-08)
+  /// fwd_rate before the first set of fwd_rate or variable_rate before
+  /// Model.initialize(); the current fwd_rate when neither was set
   double get_fwd_rate_before_sets() const {
     return fwd_values_set_before_initialize ? fwd_rate_before_sets : fwd_rate;
   }
+  /// variable_rate before the first set of fwd_rate or variable_rate before
+  /// Model.initialize(); the current variable_rate when neither was set
   const std::vector<std::vector<double>>& get_variable_rate_before_sets() const {
     return fwd_values_set_before_initialize ? variable_rate_before_sets : variable_rate;
   }
+  /// rev_rate before its first set before Model.initialize(); the current rev_rate
+  /// when it wasn't set
   double get_rev_rate_before_sets() const {
     return rev_rate_set_before_initialize ? rev_rate_replaced_before_initialize : rev_rate;
   }

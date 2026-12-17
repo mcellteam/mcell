@@ -99,6 +99,8 @@ public:
       std::shared_ptr<ReactionRule> reaction_rule
   ) override;
 
+  /// see Model.register_checkpoint_callback; accepted also before Model.initialize(),
+  /// unlike the other callbacks
   void register_checkpoint_callback(
       const std::function<void(std::shared_ptr<CheckpointInfo>, py::object)> function,
       py::object context
@@ -123,10 +125,11 @@ public:
       const bool continue_simulation = false,
       const std::string& custom_dir = STR_UNSET) override;
 
+  /// see Model.load_checkpoint; Model.initialize() then restores the checkpoint's state
   void load_checkpoint(const std::string& dir) override;
 
-  // the state file of the checkpoint that load_checkpoint loaded, until
-  // initialize() restores it; null otherwise
+  /// the state file of the checkpoint that load_checkpoint loaded, until
+  /// initialize() restores it; null otherwise
   std::shared_ptr<CheckpointStateReader> get_checkpoint_state() {
     return checkpoint_state;
   }
@@ -135,13 +138,19 @@ public:
   // objects in the model, release sites and visualization outputs naming the
   // same species as then; the converter converts the others after the restore,
   // so that species added after load_checkpoint get IDs after the saved ones
-  // (decision 10B of 2026-12-08)
+  /// whether load_checkpoint found this species in the model
   bool is_checkpoint_species(const std::shared_ptr<Species>& s) const;
+  /// whether load_checkpoint found this reaction rule in the model
   bool is_checkpoint_reaction_rule(const std::shared_ptr<ReactionRule>& r) const;
+  /// whether load_checkpoint found this release site in the model, naming the same
+  /// species as then
   bool is_unchanged_checkpoint_release_site(const std::shared_ptr<ReleaseSite>& rs) const;
+  /// whether load_checkpoint found this visualization output in the model, naming the
+  /// same species as then
   bool is_unchanged_checkpoint_viz_output(const std::shared_ptr<VizOutput>& v) const;
+  /// whether load_checkpoint found this visualization output in the model
   bool is_checkpoint_viz_output(const std::shared_ptr<VizOutput>& v) const;
-  // whether the run that saved the checkpoint wrote frames with this prefix
+  /// whether the run that saved the checkpoint wrote frames with this prefix
   bool is_checkpoint_viz_prefix(const std::string& prefix) const;
 
   // overrides from derived classes Subsystem, Instantiation, and Observables
@@ -149,6 +158,7 @@ public:
   void add_reaction_rule(std::shared_ptr<ReactionRule> r) override;
 
   void add_surface_class(std::shared_ptr<SurfaceClass> sc) override;
+  /// refused after Model.initialize()
   void add_elementary_molecule_type(std::shared_ptr<ElementaryMoleculeType> mt) override;
   void add_release_site(std::shared_ptr<ReleaseSite> s) override;
   void add_geometry_object(std::shared_ptr<GeometryObject> o) override;
@@ -172,8 +182,8 @@ public:
     }
   }
 
-  // for what a resumed model keeps, from load_checkpoint() until initialize(),
-  // which refuses changes with its own messages (decisions 1A and 2A of 2026-12-08)
+  /// for what a resumed model keeps, from load_checkpoint() until initialize(),
+  /// which refuses changes with its own messages
   void error_if_checkpoint_loaded(const char* what) const {
     if (checkpoint_loaded && !initialized) {
       throw RuntimeError(S("It is not possible to add ") + what + " after " +
@@ -181,6 +191,8 @@ public:
     }
   }
 
+  /// refuses setting a value of Model from load_checkpoint() until initialize(); used
+  /// by set_config, set_geometry_objects and set_surface_classes
   void error_if_checkpoint_loaded_value(const char* attr_name) const {
     if (checkpoint_loaded && !initialized) {
       throw RuntimeError(S("Value ") + attr_name + " of " + NAME_CLASS_MODEL + " cannot be set after " +
@@ -188,16 +200,16 @@ public:
     }
   }
 
-  // for the methods that use the simulation, which Model.initialize() creates;
-  // without this check they would dereference a null world
+  /// for the methods that use the simulation, which Model.initialize() creates;
+  /// without this check they would dereference a null world
   void error_if_not_initialized(const char* method_name) const {
     if (!initialized) {
       throw RuntimeError(S("Model must be initialized before calling ") + method_name + ".");
     }
   }
 
-  // for the methods that run the simulation, which must wait while a checkpoint is
-  // being saved; called with the GIL held, from any thread
+  /// for the methods that run the simulation, which must wait while a checkpoint is
+  /// being saved; called with the GIL held, from any thread
   void error_if_checkpoint_callback_running(const char* method_name) const {
     if (callbacks.is_checkpoint_callback_running()) {
       throw RuntimeError(S(NAME_CLASS_MODEL) + "." + method_name + "() cannot be called while a " +
@@ -205,7 +217,7 @@ public:
     }
   }
 
-  // a new Config would bypass the refusal of changes by the setters of Config
+  /// a new Config would bypass the refusal of changes by the setters of Config
   void set_config(const Config& new_config_) override {
     if (initialized) {
       throw RuntimeError(S("Value ") + NAME_CONFIG + " of " + NAME_CLASS_MODEL +
@@ -216,11 +228,13 @@ public:
   }
 
   // as add_geometry_object and add_surface_class
+  /// refused from Model.load_checkpoint() until Model.initialize()
   void set_geometry_objects(const std::vector<std::shared_ptr<GeometryObject>> new_geometry_objects_) override {
     error_if_checkpoint_loaded_value(NAME_GEOMETRY_OBJECTS);
     GenModel::set_geometry_objects(new_geometry_objects_);
   }
 
+  /// refused from Model.load_checkpoint() until Model.initialize()
   void set_surface_classes(const std::vector<std::shared_ptr<SurfaceClass>> new_surface_classes_) override {
     error_if_checkpoint_loaded_value(NAME_SURFACE_CLASSES);
     GenModel::set_surface_classes(new_surface_classes_);

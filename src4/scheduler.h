@@ -76,9 +76,9 @@ public:
 
   double get_time_up_to_next_barrier(const double current_time, const double max_time_step);
 
-  // moves the events with this type index and time that are at the front of the first
-  // bucket into events, in their order; used for the events that run together with the
-  // event that was just popped from that bucket
+  /// moves the events with this type index and time that are at the front of the first
+  /// bucket into events, in their order; used for the events that run together with the
+  /// event that was just popped from that bucket
   void pop_events_at_front(
       const event_type_index_t event_type_index, const double time, std::vector<BaseEvent*>& events);
 
@@ -159,13 +159,14 @@ public:
   // checkpoint saves of an iteration); while the group runs, an event with this type
   // index and time that is taken from the async queue joins the group instead of the
   // calendar; only the simulation thread calls these
+  /// starts a group of the events with this type index and time; groups can't be nested
   void begin_event_group(const event_type_index_t event_type_index, const double time);
-  // moves into members the group's events that are still in the calendar and those that
-  // joined it from the async queue, in their order; empty when there are no more
+  /// moves into members the group's events that are still in the calendar and those that
+  /// joined it from the async queue, in their order; empty when there are no more
   void take_event_group_members(std::vector<BaseEvent*>& members);
-  // ends the group, which must have no members left; with iteration_started, the group's
-  // iteration counts as started (an event for it taken from the async queue later is moved
-  // to the next iteration)
+  /// ends the group, which must have no members left; with iteration_started, the group's
+  /// iteration counts as started (an event for it taken from the async queue later is moved
+  /// to the next iteration)
   void end_event_group(const bool iteration_started);
 
   void dump() const;

@@ -1020,6 +1020,7 @@ public:
     return counted_volumes_vector[counted_volume_index];
   }
 
+  /// the partition's counted volumes, in the order of their indices
   const std::vector<CountedVolume>& get_counted_volumes() const {
     return counted_volumes_vector;
   }
@@ -1100,9 +1101,9 @@ public:
 
   // ------------ used by MCell4Converter to resume a checkpoint ------------
 
-  // appends a molecule that was defunct when the checkpoint was saved: the order
-  // in which molecules are simulated may still contain it until the next
-  // defragmentation, so it is kept as it was; its ID must not be used yet
+  /// appends a molecule that was defunct when the checkpoint was saved: the order
+  /// in which molecules are simulated may still contain it until the next
+  /// defragmentation, so it is kept as it was; its ID must not be used yet
   void add_defunct_molecule_from_checkpoint(const Molecule& m) {
     release_assert(m.is_defunct() && m.id != MOLECULE_ID_INVALID);
     if (m.id >= molecule_id_to_index_mapping.size()) {
@@ -1117,8 +1118,8 @@ public:
     }
   }
 
-  // after all molecules were added: sets the ID of the next new molecule and the
-  // order in which molecules are simulated to the saved ones
+  /// after all molecules were added: sets the ID of the next new molecule and the
+  /// order in which molecules are simulated to the saved ones
   void restore_molecule_order_from_checkpoint(
       const molecule_id_t next_id, const std::vector<molecule_id_t>& order) {
     release_assert(next_id >= next_molecule_id);
@@ -1128,7 +1129,7 @@ public:
     schedulable_molecule_ids = order;
   }
 
-  // sets the pairs of surface molecules to the saved ones, see pair_molecules
+  /// sets the pairs of surface molecules to the saved ones, see pair_molecules
   void restore_paired_molecules_from_checkpoint(std::map<molecule_id_t, molecule_id_t>&& pairs) {
     release_assert(paired_molecules.empty());
     paired_molecules = std::move(pairs);

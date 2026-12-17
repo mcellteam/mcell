@@ -99,8 +99,11 @@ struct MolWallHitCallbackInfo {
 };
 
 
+/// a function registered with Model.register_checkpoint_callback
 struct CheckpointCallbackInfo {
+  /// called with each checkpoint's CheckpointInfo and context
   checkpoint_callback_function_t callback_function;
+  /// the context registered with the function
   py::object context;
 };
 
@@ -168,10 +171,12 @@ public:
 
   // how many callbacks are registered, recorded in a checkpoint because it
   // cannot save Python functions
+  /// the number of functions registered with Model.register_reaction_callback
   size_t get_num_rxn_callbacks() const {
     return rxn_callbacks.size();
   }
 
+  /// the number of functions registered with Model.register_mol_wall_hit_callback
   size_t get_num_mol_wall_hit_callbacks() const {
     size_t res = 0;
     for (const auto& object_and_species: mol_wall_hit_callbacks) {
@@ -181,33 +186,38 @@ public:
   }
 
   // -------------------- checkpoint callbacks --------------------
-  // see Model.register_checkpoint_callback; called with the GIL held, also before
-  // Model.initialize()
+  /// see Model.register_checkpoint_callback; called with the GIL held, also before
+  /// Model.initialize()
   void register_checkpoint_callback(const checkpoint_callback_function_t func, py::object context);
 
-  // how many functions are registered, recorded in a checkpoint as the numbers above
+  /// how many functions are registered, recorded in a checkpoint as
+  /// get_num_rxn_callbacks and get_num_mol_wall_hit_callbacks are
   size_t get_num_checkpoint_callbacks() const {
     return checkpoint_callbacks.size();
   }
 
-  // calls the functions registered with Model.register_checkpoint_callback for a
-  // checkpoint that MCell has written into the temporary folder info->dir; takes
-  // the GIL, which the thread may hold already (Model.save_checkpoint between calls
-  // of Model.run_iterations, Model.end_simulation)
+  /// calls the functions registered with Model.register_checkpoint_callback for a
+  /// checkpoint that MCell has written into the temporary folder info->dir; takes
+  /// the GIL, which the thread may hold already (Model.save_checkpoint between calls
+  /// of Model.run_iterations, Model.end_simulation)
   void do_checkpoint_callbacks(std::shared_ptr<CheckpointInfo> info);
 
   // while do_checkpoint_callbacks calls the functions: whether they run, whether
   // they run on the current thread, and the iteration of their checkpoint; called
   // with the GIL held, as do_checkpoint_callbacks sets and clears them
+  /// whether do_checkpoint_callbacks is calling the functions
   bool is_checkpoint_callback_running() const {
     return running_checkpoint_callbacks.running;
   }
 
+  /// whether do_checkpoint_callbacks is calling the functions on the current thread
   bool is_checkpoint_callback_running_on_this_thread() const {
     return running_checkpoint_callbacks.running &&
         running_checkpoint_callbacks.thread == std::this_thread::get_id();
   }
 
+  /// the iteration of the checkpoint whose functions do_checkpoint_callbacks is
+  /// calling, while is_checkpoint_callback_running() is true
   uint64_t get_running_checkpoint_callback_iteration() const {
     return running_checkpoint_callbacks.iteration;
   }

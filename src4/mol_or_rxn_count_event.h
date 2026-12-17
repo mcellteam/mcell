@@ -199,9 +199,9 @@ public:
   // used from MCell4 API
   double get_single_count_value();
 
-  // the same without the count's multiplier: for a count of a single reaction
-  // term, the number of reactions counted from the start of the simulation,
-  // which a checkpoint saves
+  /// get_single_count_value without the count's multiplier: for a count of a single
+  /// reaction term, the number of reactions counted from the start of the simulation,
+  /// which a checkpoint saves
   double get_single_count_value_without_multiplier();
 
   // DiffuseReactEvent must execute only up to this event

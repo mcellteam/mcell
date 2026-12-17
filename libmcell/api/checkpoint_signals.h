@@ -32,16 +32,16 @@ struct CheckpointSaveEventContext {
   Model* model;
   std::string dir_prefix;
   bool append_it_to_dir;
-  // the iteration that Model.schedule_checkpoint was called for, 0 when the request
-  // didn't name one (iteration 0, signals, Model.save_checkpoint during an iteration);
-  // the save warns when the scheduler moved the request to a later iteration
+  /// the iteration that Model.schedule_checkpoint was called for, 0 when the request
+  /// didn't name one (iteration 0, signals, Model.save_checkpoint during an iteration);
+  /// the save warns when the scheduler moved the request to a later iteration
   uint64_t requested_iteration = 0;
-  // the Model method that made the request, NAME_SAVE_CHECKPOINT or
-  // NAME_SCHEDULE_CHECKPOINT, named when the save refuses its custom_dir; null
-  // for a signal
+  /// the Model method that made the request, NAME_SAVE_CHECKPOINT or
+  /// NAME_SCHEDULE_CHECKPOINT, named when the save refuses its custom_dir; null
+  /// for a signal
   const char* method_name = nullptr;
-  // what made the request, see CheckpointInfo.triggers; each creator of a context
-  // sets it (create_checkpoint_save_event_context, World::check_checkpointing_signal)
+  /// what made the request, see CheckpointInfo.triggers; each creator of a context
+  /// sets it (create_checkpoint_save_event_context, World::check_checkpointing_signal)
   CheckpointTrigger trigger{};
 };
 

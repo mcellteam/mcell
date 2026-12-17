@@ -60,9 +60,9 @@ public:
     name = name_;
   }
 
-  // names this object in the messages of setters that refuse a change after
-  // Model.initialize(): "object with name a (class Species)" when it has a name,
-  // "Config" when it has none
+  /// names this object in the messages of setters that refuse a change after
+  /// Model.initialize(): "object with name a (class Species)" when it has a name,
+  /// "Config" when it has none
   std::string get_object_description() const {
     if (is_set(name)) {
       return "object with name " + name + " (class " + class_name + ")";
@@ -79,22 +79,26 @@ public:
   bool initialized;
   virtual void set_initialized() = 0;
 
-  // set by Model.load_checkpoint() on the model's objects, until Model.initialize()
-  // (decision 1A of 2026-12-08): kept_from_checkpoint on the objects that the
-  // restored state depends on as a whole, whose generated setters refuse every
-  // change; in_loaded_checkpoint on the objects whose hand-written setters refuse
-  // only some values, such as a species name
+  // set by Model.load_checkpoint() on the model's objects, until Model.initialize():
+  // kept_from_checkpoint on the objects that the restored state depends on as a
+  // whole, whose generated setters refuse every change; in_loaded_checkpoint on
+  // the objects whose hand-written setters refuse only some values, such as a
+  // species name
+  /// whether its generated setters refuse every change, from Model.load_checkpoint()
+  /// until Model.initialize()
   bool kept_from_checkpoint;
+  /// whether its hand-written setters refuse some values, from Model.load_checkpoint()
+  /// until Model.initialize()
   bool in_loaded_checkpoint;
 
-  // a value that a resumed model keeps
+  /// a value that a resumed model keeps
   [[noreturn]] void throw_kept_from_checkpoint(const std::string& attr_name) const {
     throw RuntimeError("Value '" + attr_name + "' of " + get_object_description() + " "
         "cannot be set after Model.load_checkpoint(). " + MSG_RESUMED_MODEL_KEEPS);
   }
 
-  // for the hand-written setters of the values that a resumed model keeps; after
-  // Model.initialize() the setters refuse every change with their own message
+  /// for the hand-written setters of the values that a resumed model keeps; after
+  /// Model.initialize() the setters refuse every change with their own message
   void error_if_in_loaded_checkpoint(const char* attr_name) const {
     if (!initialized && in_loaded_checkpoint) {
       throw_kept_from_checkpoint(attr_name);

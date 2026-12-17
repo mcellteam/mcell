@@ -18,18 +18,21 @@
 namespace MCell {
 namespace API {
 
-// passed to the functions registered with Model.register_checkpoint_callback,
-// see Callbacks::do_checkpoint_callbacks
+/// passed to the functions registered with Model.register_checkpoint_callback,
+/// see Callbacks::do_checkpoint_callbacks
 class CheckpointInfo: public GenCheckpointInfo {
 public:
   CheckpointInfo() {
     set_all_attributes_to_default();
   }
 
+  /// for the generated copy_checkpoint_info and deepcopy_checkpoint_info; sets the
+  /// defaults, as the constructor without arguments does
   CheckpointInfo(DefaultCtorArgType) {
     set_all_attributes_to_default();
   }
 
+  /// writes to_str() to the standard output
   void dump() {
     std::cout << to_str();
   }

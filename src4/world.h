@@ -65,15 +65,15 @@ public:
 
   void init_simulation(const double start_time);
 
-  // the CPU time that end_simulation prints as "Initialization CPU time", counted from the
-  // start of the process, ends here, and the one it prints as "Simulation CPU time" starts;
-  // init_simulation calls it, and Model.initialize() calls it again at its end, after a
-  // checkpoint's molecules are restored (decision 1B of 2026-12-14)
+  /// the CPU time that end_simulation prints as "Initialization CPU time", counted from the
+  /// start of the process, ends here, and the one it prints as "Simulation CPU time" starts;
+  /// init_simulation calls it, and Model.initialize() calls it again at its end, after a
+  /// checkpoint's molecules are restored
   void start_simulation_cpu_time();
 
-  // appends "Simulation started" or "Simulation resumed from a checkpoint" to
-  // the run report; Model.initialize() calls it once nothing can refuse the
-  // model, so that a refused resume leaves the report as it was
+  /// appends "Simulation started" or "Simulation resumed from a checkpoint" to
+  /// the run report; Model.initialize() calls it once nothing can refuse the
+  /// model, so that a refused resume leaves the report as it was
   void report_run_start();
 
   // MCell Python mode, init_simulation must be called first
@@ -99,13 +99,13 @@ public:
   void schedule_checkpoint_event(
       const uint64_t iteration, const bool continue_simulation, const API::CheckpointSaveEventContext& ctx);
 
-  // for Model.save_checkpoint during an iteration: the checkpoint is saved at the start
-  // of the first iteration that hasn't started when the simulation takes up the request,
-  // and the simulation continues
+  /// for Model.save_checkpoint during an iteration: the checkpoint is saved at the start
+  /// of the first iteration that hasn't started when the simulation takes up the request,
+  /// and the simulation continues
   void schedule_checkpoint_event_at_next_iteration_start(const API::CheckpointSaveEventContext& ctx);
 
-  // for a request that the run which saved the loaded checkpoint had not saved yet: at the
-  // start of the iteration that the request had then, 0 included
+  /// for a request that the run which saved the loaded checkpoint had not saved yet: at the
+  /// start of the iteration that the request had then, 0 included
   void schedule_checkpoint_event_not_saved_yet(
       const uint64_t iteration, const bool continue_simulation, const API::CheckpointSaveEventContext& ctx);
 
@@ -234,8 +234,8 @@ public:
   bool check_for_overlapped_walls();
 
   void reset_unimol_rxn_times(const BNG::rxn_rule_id_t rxn_rule_id);
-  // each molecule that has a unimolecular reaction time gets a new one, drawn
-  // at its next step
+  /// each molecule that has a unimolecular reaction time gets a new one, drawn
+  /// at its next step
   void reset_unimol_rxn_times_of_all_molecules();
 
   // gives ownership of the event to this World object
@@ -245,9 +245,9 @@ public:
 
   void flush_buffers();
 
-  // for a checkpoint: writes the rows that the count buffers hold into their
-  // files, and writes each file to the disk; the files of buffers that
-  // end_simulation closed are only written to the disk
+  /// for a checkpoint: writes the rows that the count buffers hold into their
+  /// files, and writes each file to the disk; the files of buffers that
+  /// end_simulation closed are only written to the disk
   void flush_and_sync_buffers();
 
   void flush_and_close_buffers();

@@ -26,14 +26,16 @@
 
 namespace MCell {
 
+/// computes the XXH64 hash of a sequence of bytes added in parts
 class Xxh64 {
 public:
+  /// starts a hash with this seed, of no bytes yet
   explicit Xxh64(std::uint64_t seed_ = 0);
 
-  // adds 'size' bytes at 'data'; 'data' may be null when 'size' is 0
+  /// adds 'size' bytes at 'data'; 'data' may be null when 'size' is 0
   void update(const void* data, std::size_t size);
 
-  // the hash of all bytes added so far; more bytes can be added afterwards
+  /// the hash of all bytes added so far; more bytes can be added afterwards
   std::uint64_t digest() const;
 
 private:
@@ -44,7 +46,7 @@ private:
   std::size_t buffered;          // how many there are, fewer than 32
 };
 
-// the hash of 'size' bytes at 'data'
+/// the hash of 'size' bytes at 'data'
 std::uint64_t xxh64(const void* data, std::size_t size, std::uint64_t seed = 0);
 
 } // namespace MCell

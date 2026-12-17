@@ -51,13 +51,14 @@ public:
   }
 
   // a resumed model keeps the names of the checkpoint's species, by which the
-  // restore finds them (decision 1A of 2026-12-08); D, custom time step and
-  // custom space step stay settable
+  // restore finds them; D, custom time step and custom space step stay settable
+  /// refused while in_loaded_checkpoint is set, as well as after Model.initialize()
   void set_elementary_molecules(const std::vector<std::shared_ptr<ElementaryMolecule>> new_elementary_molecules_) override {
     error_if_in_loaded_checkpoint(NAME_ELEMENTARY_MOLECULES);
     GenSpecies::set_elementary_molecules(new_elementary_molecules_);
   }
 
+  /// refused while in_loaded_checkpoint is set, as well as after Model.initialize()
   void set_compartment_name(const std::string& new_compartment_name_) override {
     error_if_in_loaded_checkpoint(NAME_COMPARTMENT_NAME);
     GenSpecies::set_compartment_name(new_compartment_name_);
