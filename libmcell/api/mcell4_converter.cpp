@@ -417,6 +417,8 @@ void MCell4Converter::convert_simulation_setup() {
 
   world->config.continue_after_sigalrm = config.continue_after_sigalrm;
 
+  world->config.checkpoint_at_run_iterations_end = config.checkpoint_at_run_iterations_end;
+
   // compute other constants and initialize reporting (if enabled)
   world->config.init();
 }

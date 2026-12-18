@@ -284,10 +284,17 @@ void Scheduler::schedule_events_from_async_queue() {
     // asked for the running iteration from a callback, or asked for from another thread
     // and taken from the queue only after its iteration started, or even finished;
     // such an event gets the start of the first iteration that hasn't started
-    // (scheduling it into the past would fail)
+    // (scheduling it into the past would fail); with checkpoint_at_run_iterations_end, a
+    // checkpoint save gets the first one at which a call of run_n_iterations starts or ends
     const double first_open_iteration_time = last_started_iteration_time + BUCKET_TIME_INTERVAL;
     if (cmp_lt(e->event_time, first_open_iteration_time, SCHEDULER_COMPARISON_EPS)) {
-      e->event_time = first_open_iteration_time;
+      if (checkpoint_at_run_iterations_end &&
+          e->type_index == EVENT_TYPE_INDEX_CALL_START_ITERATION_CHECKPOINT) {
+        e->event_time = get_first_open_run_iterations_time(first_open_iteration_time);
+      }
+      else {
+        e->event_time = first_open_iteration_time;
+      }
     }
     if (event_group_time != TIME_INVALID &&
         e->type_index == event_group_type_index &&
@@ -301,6 +308,44 @@ void Scheduler::schedule_events_from_async_queue() {
   }
   async_event_queue.clear();
   have_async_events_to_schedule = false;
+}
+
+
+double Scheduler::get_first_open_run_iterations_time(const double first_open_iteration_time) const {
+  // the iteration whose checkpoints are being saved isn't open for a request taken up
+  // meanwhile, which may come from a function that the save calls: the call's first
+  // iteration hasn't started while its checkpoints are saved
+  const bool start_is_being_saved =
+      event_group_time != TIME_INVALID &&
+      event_group_type_index == EVENT_TYPE_INDEX_CALL_START_ITERATION_CHECKPOINT &&
+      cmp_eq(run_iterations_start_time, event_group_time, SCHEDULER_COMPARISON_EPS);
+  if (cmp_ge(run_iterations_start_time, first_open_iteration_time, SCHEDULER_COMPARISON_EPS) &&
+      !start_is_being_saved) {
+    // the first iteration of the running call before it starts, or between calls the one
+    // at which the last call returned: a request made between calls, or taken up there
+    return run_iterations_start_time;
+  }
+  if (run_iterations_end_time != TIME_INVALID) {
+    // the end of the running call, saved by the next call before its other events, or by
+    // World::end_simulation
+    return run_iterations_end_time;
+  }
+  // between calls, when the iteration at which the last call returned has started: an
+  // error left the call in the middle of it, or World::end_simulation ran its events up to
+  // the last visualization output; the end of the next call isn't known yet
+  return first_open_iteration_time;
+}
+
+
+void Scheduler::begin_run_iterations(const double start_time, const double end_time) {
+  run_iterations_start_time = start_time;
+  run_iterations_end_time = end_time;
+}
+
+
+void Scheduler::end_run_iterations(const double time) {
+  run_iterations_start_time = time;
+  run_iterations_end_time = TIME_INVALID;
 }
 
 
@@ -415,8 +460,10 @@ void Scheduler::skip_events_up_to_time(const double start_time) {
     }
   }
 
-  // the simulation starts with the iteration that starts at start_time
+  // the simulation starts with the iteration that starts at start_time, where the first
+  // call of run_n_iterations starts
   last_started_iteration_time = floor_to_multiple_f(start_time, BUCKET_TIME_INTERVAL) - BUCKET_TIME_INTERVAL;
+  run_iterations_start_time = floor_to_multiple_f(start_time, BUCKET_TIME_INTERVAL);
 }
 
 

@@ -153,9 +153,15 @@ subpartition_dimension: float
 total_iterations: float
 -----------------------
 
-  | Required for checkpointing so that the checkpointed model has information on
-  | the intended total number of iterations. 
-  | Also used when generating visualization data files and also for other reporting uses. 
+  | The number of iterations of the simulation: Model.run_iterations refuses a
+  | call that would end after it. The iterations in the names of visualization
+  | files and checkpoint folders are written with as many digits as it has
+  | (it_01 when total_iterations is 40), and it is the total of the progress
+  | report (Iterations: 10 of 40). Without custom_resume_and_run in
+  | customization.py, a checkpoint's model.py resumes the simulation up to it.
+  | Cannot be changed after Model.initialize(). A resumed model may set a larger
+  | value before it, e.g. in custom_resume_and_run; the resumed run then writes
+  | these names with as many digits as the new value has.
   | Value is truncated to an integer.
   | - default argument value in constructor: 1000000
 
@@ -282,6 +288,34 @@ continue_after_sigalrm: bool
   | - default argument value in constructor: False
 
   | Example: `2785_schedule_checkpoint_async_w_sigalrm_continue/model.py <https://github.com/mcellteam/mcell_tests/blob/master/tests/nutmeg4_pymcell4/2785_schedule_checkpoint_async_w_sigalrm_continue/model.py>`_ 
+
+
+.. _Config__checkpoint_at_run_iterations_end:
+
+checkpoint_at_run_iterations_end: bool
+--------------------------------------
+
+  | For a model coupled to another simulator, which exchanges data with MCell between calls
+  | of Model.run_iterations: when True, a checkpoint whose iteration MCell chooses is saved
+  | where a call of Model.run_iterations ends, so that it lands on an exchange point.
+  | These are Model.schedule_checkpoint with iteration 0, the signals SIGUSR1, SIGUSR2 and
+  | SIGALRM, Model.save_checkpoint called during an iteration, and a request for an
+  | iteration that had already started when the simulation took the request up.
+  | A request made during a call is saved at the end of that call, by the next call before
+  | it simulates anything, or by Model.end_simulation. So is a request made while a call
+  | saves the checkpoints of an iteration, for example from a function registered with
+  | Model.register_checkpoint_callback.
+  | A request made between calls is saved at the current iteration, where the last call
+  | ended, by the next call first; so is a signal that arrives between calls, which the
+  | next call takes up when it starts.
+  | Model.schedule_checkpoint for a later iteration, and Model.save_checkpoint between
+  | calls, save as when False.
+  | When False, such a checkpoint is saved at the start of the next iteration.
+  | Cannot be changed after Model.initialize(); a resumed model takes it from the
+  | checkpoint.
+  | - default argument value in constructor: False
+
+  | Example: `2740_checkpoint_at_run_iterations_end/model.py <https://github.com/mcellteam/mcell_tests/blob/master/tests/pymcell4_positive/2740_checkpoint_at_run_iterations_end/model.py>`_ 
 
 
 Notifications

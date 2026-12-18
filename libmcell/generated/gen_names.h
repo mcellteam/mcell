@@ -89,6 +89,7 @@ const char* const NAME_BOND = "bond";
 const char* const NAME_CC = "cc";
 const char* const NAME_CENTER_MOLECULES_ON_GRID = "center_molecules_on_grid";
 const char* const NAME_CHECK_OVERLAPPED_WALLS = "check_overlapped_walls";
+const char* const NAME_CHECKPOINT_AT_RUN_ITERATIONS_END = "checkpoint_at_run_iterations_end";
 const char* const NAME_CHECKPOINTED_MOLECULES = "checkpointed_molecules";
 const char* const NAME_COLLECT_WALL_WALL_HITS = "collect_wall_wall_hits";
 const char* const NAME_COLOR = "color";

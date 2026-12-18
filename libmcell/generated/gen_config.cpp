@@ -54,6 +54,7 @@ void GenConfig::set_all_attributes_as_default_or_unset() {
   initial_rng_state = nullptr;
   append_to_count_output_data = false;
   continue_after_sigalrm = false;
+  checkpoint_at_run_iterations_end = false;
 }
 
 std::shared_ptr<Config> GenConfig::copy_config() const {
@@ -82,6 +83,7 @@ std::shared_ptr<Config> GenConfig::copy_config() const {
   res->initial_rng_state = initial_rng_state;
   res->append_to_count_output_data = append_to_count_output_data;
   res->continue_after_sigalrm = continue_after_sigalrm;
+  res->checkpoint_at_run_iterations_end = checkpoint_at_run_iterations_end;
 
   return res;
 }
@@ -112,6 +114,7 @@ std::shared_ptr<Config> GenConfig::deepcopy_config(py::dict) const {
   res->initial_rng_state = is_set(initial_rng_state) ? initial_rng_state->deepcopy_rng_state() : nullptr;
   res->append_to_count_output_data = append_to_count_output_data;
   res->continue_after_sigalrm = continue_after_sigalrm;
+  res->checkpoint_at_run_iterations_end = checkpoint_at_run_iterations_end;
 
   return res;
 }
@@ -150,7 +153,8 @@ bool GenConfig::__eq__(const Config& other) const {
         )
      )  &&
     append_to_count_output_data == other.append_to_count_output_data &&
-    continue_after_sigalrm == other.continue_after_sigalrm;
+    continue_after_sigalrm == other.continue_after_sigalrm &&
+    checkpoint_at_run_iterations_end == other.checkpoint_at_run_iterations_end;
 }
 
 bool GenConfig::eq_nonarray_attributes(const Config& other, const bool ignore_name) const {
@@ -187,7 +191,8 @@ bool GenConfig::eq_nonarray_attributes(const Config& other, const bool ignore_na
         )
      )  &&
     append_to_count_output_data == other.append_to_count_output_data &&
-    continue_after_sigalrm == other.continue_after_sigalrm;
+    continue_after_sigalrm == other.continue_after_sigalrm &&
+    checkpoint_at_run_iterations_end == other.checkpoint_at_run_iterations_end;
 }
 
 std::string GenConfig::to_str(const bool all_details, const std::string ind) const {
@@ -215,7 +220,8 @@ std::string GenConfig::to_str(const bool all_details, const std::string ind) con
       "initial_time=" << initial_time << ", " <<
       "\n" << ind + "  " << "initial_rng_state=" << "(" << ((initial_rng_state != nullptr) ? initial_rng_state->to_str(all_details, ind + "  ") : "null" ) << ")" << ", " << "\n" << ind + "  " <<
       "append_to_count_output_data=" << append_to_count_output_data << ", " <<
-      "continue_after_sigalrm=" << continue_after_sigalrm;
+      "continue_after_sigalrm=" << continue_after_sigalrm << ", " <<
+      "checkpoint_at_run_iterations_end=" << checkpoint_at_run_iterations_end;
   return ss.str();
 }
 
@@ -245,6 +251,7 @@ void define_pybinding_Config(py::module_& m) {
             const double,
             std::shared_ptr<RngState>,
             const bool,
+            const bool,
             const bool
           >(),
           py::arg("seed") = 1,
@@ -269,7 +276,8 @@ void define_pybinding_Config(py::module_& m) {
           py::arg("initial_time") = 0,
           py::arg("initial_rng_state").none() = nullptr,
           py::arg("append_to_count_output_data") = false,
-          py::arg("continue_after_sigalrm") = false
+          py::arg("continue_after_sigalrm") = false,
+          py::arg("checkpoint_at_run_iterations_end") = false
       )
       .def("check_semantics", &Config::check_semantics)
       .def("__copy__", &Config::copy_config)
@@ -288,7 +296,7 @@ void define_pybinding_Config(py::module_& m) {
       .def_prop_rw("partition_dimension", &Config::get_partition_dimension, &Config::set_partition_dimension, "All the simulated 3d space is placed in a partition. The partition is a cube and \nthis partition_dimension specifies the length of its edge in um.\n")
       .def_prop_rw("initial_partition_origin", &Config::get_initial_partition_origin, &Config::set_initial_partition_origin, py::rv_policy::reference_internal, "Optional placement of the initial partition in um, specifies the left, lower front \npoint. If not set, value -partition_dimension/2 is used for each of the dimensions \nplacing the center of the partition to (0, 0, 0).   \n")
       .def_prop_rw("subpartition_dimension", &Config::get_subpartition_dimension, &Config::set_subpartition_dimension, "Subpartition are spatial division of 3D space used to accelerate collision checking.\nIn general, partitions should be chosen to avoid having too many surfaces and molecules\nin one subpartition. \nIf there are few surfaces and/or molecules in a subvolume, it is advantageous to have the \nsubvolume as large as possible. Crossing partition boundaries takes a small amount of time, \nso it is rarely useful to have partitions more finely spaced than the average diffusion distance \nof the faster-moving molecules in the simulation.\n")
-      .def_prop_rw("total_iterations", &Config::get_total_iterations, &Config::set_total_iterations, "Required for checkpointing so that the checkpointed model has information on\nthe intended total number of iterations. \nAlso used when generating visualization data files and also for other reporting uses. \nValue is truncated to an integer.\n")
+      .def_prop_rw("total_iterations", &Config::get_total_iterations, &Config::set_total_iterations, "The number of iterations of the simulation: Model.run_iterations refuses a\ncall that would end after it. The iterations in the names of visualization\nfiles and checkpoint folders are written with as many digits as it has\n(it_01 when total_iterations is 40), and it is the total of the progress\nreport (Iterations: 10 of 40). Without custom_resume_and_run in\ncustomization.py, a checkpoint's model.py resumes the simulation up to it.\nCannot be changed after Model.initialize(). A resumed model may set a larger\nvalue before it, e.g. in custom_resume_and_run; the resumed run then writes\nthese names with as many digits as the new value has.\nValue is truncated to an integer.\n")
       .def_prop_rw("check_overlapped_walls", &Config::get_check_overlapped_walls, &Config::set_check_overlapped_walls, "Enables check for overlapped walls. Overlapping walls can cause issues during \nsimulation such as a molecule escaping watertight geometry when it hits two walls \nthat overlap. \n")
       .def_prop_rw("reaction_class_cleanup_periodicity", &Config::get_reaction_class_cleanup_periodicity, &Config::set_reaction_class_cleanup_periodicity, "Reaction class cleanup removes computed reaction classes for inactive species from memory.\nThis provides faster reaction lookup faster but when the same reaction class is \nneeded again, it must be recomputed.\n")
       .def_prop_rw("species_cleanup_periodicity", &Config::get_species_cleanup_periodicity, &Config::set_species_cleanup_periodicity, "Species cleanup removes inactive species from memory. It removes also all reaction classes \nthat reference it.\nThis provides faster addition of new species lookup faster but when the species is \nneeded again, it must be recomputed.\n")
@@ -300,6 +308,7 @@ void define_pybinding_Config(py::module_& m) {
       .def_prop_rw("initial_rng_state", &Config::get_initial_rng_state, &Config::set_initial_rng_state, "Used for checkpointing, may contain state of the random number generator to be set \nafter initialization right before the first event is started. \nWhen not set, the set 'seed' value is used to initialize the random number generator.  \n")
       .def_prop_rw("append_to_count_output_data", &Config::get_append_to_count_output_data, &Config::set_append_to_count_output_data, "Used for checkpointing, instead of creating new files for Count observables data, \nnew values are appended to the existing files. If such files do not exist, new files are\ncreated, a .gdat file with its header.\nA model resumed through Model.load_checkpoint always appends to its count files,\nwhatever this value is.\n")
       .def_prop_rw("continue_after_sigalrm", &Config::get_continue_after_sigalrm, &Config::set_continue_after_sigalrm, "MCell registers a SIGALRM signal handler. When SIGALRM signal is received and \ncontinue_after_sigalrm is False, checkpoint is stored and simulation is terminated. \nWhen continue_after_sigalrm is True, checkpoint is stored and simulation continues.\nSIGALRM is not supported on Windows.\n")
+      .def_prop_rw("checkpoint_at_run_iterations_end", &Config::get_checkpoint_at_run_iterations_end, &Config::set_checkpoint_at_run_iterations_end, "For a model coupled to another simulator, which exchanges data with MCell between calls\nof Model.run_iterations: when True, a checkpoint whose iteration MCell chooses is saved\nwhere a call of Model.run_iterations ends, so that it lands on an exchange point.\nThese are Model.schedule_checkpoint with iteration 0, the signals SIGUSR1, SIGUSR2 and\nSIGALRM, Model.save_checkpoint called during an iteration, and a request for an\niteration that had already started when the simulation took the request up.\nA request made during a call is saved at the end of that call, by the next call before\nit simulates anything, or by Model.end_simulation. So is a request made while a call\nsaves the checkpoints of an iteration, for example from a function registered with\nModel.register_checkpoint_callback.\nA request made between calls is saved at the current iteration, where the last call\nended, by the next call first; so is a signal that arrives between calls, which the\nnext call takes up when it starts.\nModel.schedule_checkpoint for a later iteration, and Model.save_checkpoint between\ncalls, save as when False.\nWhen False, such a checkpoint is saved at the start of the next iteration.\nCannot be changed after Model.initialize(); a resumed model takes it from the\ncheckpoint.\n")
     ;
 }
 
@@ -390,6 +399,9 @@ std::string GenConfig::export_to_python(std::ostream& out, PythonExportContext& 
   }
   if (continue_after_sigalrm != false) {
     ss << ind << "continue_after_sigalrm = " << (continue_after_sigalrm ? "True" : "False") << "," << nl;
+  }
+  if (checkpoint_at_run_iterations_end != false) {
+    ss << ind << "checkpoint_at_run_iterations_end = " << (checkpoint_at_run_iterations_end ? "True" : "False") << "," << nl;
   }
   ss << ")" << nl << nl;
   if (!str_export) {

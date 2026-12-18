@@ -128,6 +128,9 @@ public:
     last_started_iteration_time(TIME_SIMULATION_START - BUCKET_TIME_INTERVAL),
     event_group_type_index(EVENT_TYPE_INDEX_INVALID),
     event_group_time(TIME_INVALID),
+    checkpoint_at_run_iterations_end(false),
+    run_iterations_start_time(TIME_SIMULATION_START),
+    run_iterations_end_time(TIME_INVALID),
     have_async_events_to_schedule(false) {
   }
 
@@ -141,7 +144,9 @@ public:
   //   must call schedule_events_from_async_queue to schedule these events correctly
   // - an event whose time is in an iteration that has already started when it is taken
   //   from the queue, or in an earlier one, gets the start of the first iteration that
-  //   hasn't started
+  //   hasn't started; with set_checkpoint_at_run_iterations_end, a checkpoint save gets
+  //   the first such iteration at which a call of World::run_n_iterations starts or ends,
+  //   other than one whose checkpoints are being saved
   void schedule_event_asynchronously(BaseEvent* event);
 
   // returns the time of next event
@@ -168,6 +173,21 @@ public:
   /// iteration counts as started (an event for it taken from the async queue later is moved
   /// to the next iteration)
   void end_event_group(const bool iteration_started);
+
+  // the calls of World::run_n_iterations, for Config.checkpoint_at_run_iterations_end: a
+  // checkpoint save that schedule_events_from_async_queue moves goes to where a call starts or
+  // ends, an exchange point of a model coupled to another simulator; only the simulation
+  // thread calls these
+  /// with true, a checkpoint save that is moved goes to where a call starts or ends
+  void set_checkpoint_at_run_iterations_end(const bool value) {
+    checkpoint_at_run_iterations_end = value;
+  }
+  /// a call of World::run_n_iterations runs from the iteration that starts at start_time up
+  /// to end_time, where it ends
+  void begin_run_iterations(const double start_time, const double end_time);
+  /// the call of World::run_n_iterations returned, before the events of the iteration that
+  /// starts at time or in the middle of it; the next call starts there
+  void end_run_iterations(const double time);
 
   void dump() const;
 
@@ -204,6 +224,11 @@ private:
   // not really const but maintains the consistency of events visible to the outside
   void schedule_events_from_async_queue();
 
+  // for a checkpoint save that is moved with checkpoint_at_run_iterations_end: the first
+  // iteration that hasn't started, and whose checkpoints aren't being saved, at which a call
+  // of World::run_n_iterations starts or ends
+  double get_first_open_run_iterations_time(const double first_open_iteration_time) const;
+
 
   Calendar calendar;
 
@@ -221,6 +246,14 @@ private:
   event_type_index_t event_group_type_index;
   double event_group_time;
   std::vector<BaseEvent*> event_group_joined;
+
+  // see set_checkpoint_at_run_iterations_end
+  bool checkpoint_at_run_iterations_end;
+  // the start of the running call's first iteration, or between calls, of the iteration at
+  // which the last call returned, where the next one starts (end_run_iterations)
+  double run_iterations_start_time;
+  // the end of the running call; TIME_INVALID between calls
+  double run_iterations_end_time;
 
   // asynchronous scheduling of events: every thread that schedules an event and the
   // simulation thread that takes the events lock the mutex itself, each with its own guard

@@ -138,10 +138,14 @@ run_iterations (iterations: float) -> int
 
   | Runs specified number of iterations. Returns the number of iterations
   | executed (it might be less than the requested number of iterations when 
-  | a checkpoint was scheduled).
+  | a checkpoint was scheduled). 
+  | A call that would end after iteration config.total_iterations is refused
+  | with RuntimeError; to run more iterations, set a larger
+  | config.total_iterations before Model.initialize().
 
 * | iterations: float
   | Number of iterations to run. Value is truncated to an integer.
+  | A negative value, or one that is not a number, is refused with ValueError.
 
 
 .. _Model__end_simulation:
@@ -630,6 +634,8 @@ save_checkpoint (custom_dir: str=None)
   | it can be changed by setting 'custom_dir'.
   | If used during an iteration such as in a callback, an event is scheduled for the  
   | beginning of the next iteration. This scheduled event saves the checkpoint.  
+  | With config.checkpoint_at_run_iterations_end, the event is scheduled for the end of
+  | the running call of Model.run_iterations instead.
   | 
   | Every save, also one that Model.schedule_checkpoint or a signal asked for,
   | first writes the rows that the count files wait for into them. It then
@@ -665,7 +671,8 @@ schedule_checkpoint (iteration: int=0, continue_simulation: bool=False, custom_d
   | saves the checkpoint when the simulation reaches the start of the requested
   | iteration, before anything else happens in that iteration (releases, counts,
   | visualization output, diffusion and reactions of volume and surface
-  | molecules). A checkpoint at iteration config.total_iterations is saved by
+  | molecules). A checkpoint at the iteration where the last call of
+  | Model.run_iterations ends, usually config.total_iterations, is saved by
   | Model.end_simulation.
   | 
   | Iterations are numbered from 0. Iteration N simulates the time from
@@ -702,6 +709,11 @@ schedule_checkpoint (iteration: int=0, continue_simulation: bool=False, custom_d
   | Model.save_checkpoint, which saves at once between calls of
   | Model.run_iterations. The signals SIGUSR1, SIGUSR2 and SIGALRM request a
   | checkpoint as iteration = 0 does.
+  | 
+  | With config.checkpoint_at_run_iterations_end, a checkpoint whose iteration MCell
+  | chooses (iteration = 0, the signals, and a request moved because its iteration had
+  | started) is saved where a call of Model.run_iterations ends, for a model coupled to
+  | another simulator that exchanges data with MCell between the calls.
 
 * | iteration: int = 0
   | N > 0 asks for the start of iteration N\:
@@ -713,8 +725,11 @@ schedule_checkpoint (iteration: int=0, continue_simulation: bool=False, custom_d
   | - N equal to the current iteration while that iteration runs (from a
   |   callback or another thread)\: iteration N has already started, so the
   |   checkpoint is saved at the start of iteration N + 1 instead, with a
-  |   warning.
-  | - N above config.total_iterations\: never saved, without a warning.
+  |   warning; with config.checkpoint_at_run_iterations_end, at the end of the
+  |   running call of Model.run_iterations instead.
+  | - N above the iteration where the last call of Model.run_iterations ends,
+  |   usually config.total_iterations\: never saved, without a warning;
+  |   Model.run_iterations refuses to run past config.total_iterations.
   | - Until the checkpoint is saved, each iteration between the current one
   |   and N costs about 32 bytes of memory.
   | 0 asks for the start of the next iteration (current iteration + 1)\:
@@ -722,6 +737,12 @@ schedule_checkpoint (iteration: int=0, continue_simulation: bool=False, custom_d
   | - between calls, after K iterations\: saved after iteration K, so
   |   iteration K runs first;
   | - the start of iteration 0 can't be asked for.
+  | With config.checkpoint_at_run_iterations_end, 0 asks for where a call of
+  | Model.run_iterations ends instead\:
+  | - while a call runs\: its end, which the next call saves before it simulates
+  |   anything, or Model.end_simulation;
+  | - between calls\: the current iteration, which the next call saves first; at
+  |   iteration 0 also before the first call.
   | From another thread, an explicit N may have started, or even finished, by
   | the time the simulation takes up the request. The checkpoint is then saved
   | at the start of the first iteration that hasn't started, with the same
@@ -729,6 +750,12 @@ schedule_checkpoint (iteration: int=0, continue_simulation: bool=False, custom_d
   | warning. While the checkpoints at the start of iteration N are being
   | saved, N hasn't started yet\: another thread's request for N, or its
   | Model.save_checkpoint(), is saved with them, and 0 asks for N + 1.
+  | With config.checkpoint_at_run_iterations_end, a request whose iteration had
+  | started, and the iteration that 0 asks for, go to where a call of
+  | Model.run_iterations ends instead, which while a call runs is its end. While
+  | a call of Model.run_iterations saves the checkpoints of iteration N, 0 and
+  | another thread's Model.save_checkpoint() ask for the end of that call; another
+  | thread's request for N is still saved with them.
 
 * | continue_simulation: bool = False
   | False\: Model.run_iterations returns right after the save, without

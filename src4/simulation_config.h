@@ -54,6 +54,7 @@ public:
     wall_overlap_report(false),
     simulation_stats_every_n_iterations(0),
     continue_after_sigalrm(false),
+    checkpoint_at_run_iterations_end(false),
     has_intersecting_counted_objects(false)
   {
     // enable debug assertions in libBNG
@@ -105,6 +106,10 @@ public:
   int simulation_stats_every_n_iterations;
 
   bool continue_after_sigalrm;
+
+  /// `Config.checkpoint_at_run_iterations_end`: the checkpoint requests whose iteration MCell
+  /// chooses are saved where a call of World::run_n_iterations starts or ends (Scheduler)
+  bool checkpoint_at_run_iterations_end;
 
   // initialized in World::init_counted_volumes
   // also tells whether waypoints in a partition were initialized

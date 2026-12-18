@@ -12,6 +12,9 @@
 #include "model.h"
 
 #include <algorithm>
+#include <array>
+#include <charconv>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <set>
@@ -653,8 +656,51 @@ void Model::warn_about_callbacks_not_registered_again() {
 }
 
 
+// a number of iterations in the messages of Model.run_iterations: a whole number as an
+// integer (1234567, which a stream's default 6 digits would print as 1.23457e+06), other
+// values as the shortest text that reads back as the same value (2.7, 1e+30, inf, nan)
+static std::string iterations_to_text(const double value) {
+  std::array<char, 32> text;
+  const std::to_chars_result res =
+      (std::isfinite(value) && value == std::trunc(value) && std::fabs(value) < 1e18) ?
+      std::to_chars(text.data(), text.data() + text.size(), static_cast<int64_t>(value)) :
+      std::to_chars(text.data(), text.data() + text.size(), value);
+  return std::string(text.data(), res.ptr);
+}
+
+
+// the number of iterations that Model.run_iterations runs: the value truncated to an
+// integer; refused when negative or not a number, and when the call would end past
+// the total that initialize() took, which config can't change after it (decisions 2A
+// and 3A of 2026-12-18): the names of the run's files and folders have as many
+// digits as that total, and a checkpoint's model.py resumes up to it
+static uint64_t get_iterations_to_run(const double iterations, const World& world) {
+  // also -0.5, which would truncate to 0
+  if (!(iterations >= 0)) {
+    throw ValueError(
+        S(NAME_CLASS_MODEL) + "." + NAME_RUN_ITERATIONS + ": the number of iterations must be 0 or more, not " +
+        iterations_to_text(iterations) + ".");
+  }
+  const double n = std::trunc(iterations);
+  const uint64_t current = world.stats.get_current_iteration();
+  const uint64_t total = world.total_iterations;
+  if (current > total || n > static_cast<double>(total - current)) {
+    throw RuntimeError(
+        S(NAME_CLASS_MODEL) + "." + NAME_RUN_ITERATIONS + "(" + iterations_to_text(iterations) +
+        ") would end at iteration " + iterations_to_text(static_cast<double>(current) + n) +
+        ", after " + NAME_CONFIG + "." + NAME_TOTAL_ITERATIONS + ", " + std::to_string(total) +
+        ". To run more iterations, set a larger " + NAME_CONFIG + "." + NAME_TOTAL_ITERATIONS + " before " +
+        NAME_CLASS_MODEL + "." + NAME_INITIALIZE + "().");
+  }
+  return static_cast<uint64_t>(n);
+}
+
+
 uint64_t Model::run_iterations(const double iterations) {
   error_if_checkpoint_callback_running(NAME_RUN_ITERATIONS);
+  // before anything that changes the state, so that a refused call changes nothing
+  const uint64_t iterations_to_run =
+      (world != nullptr) ? get_iterations_to_run(iterations, *world) : 0;
   if (world != nullptr) {
     // with the GIL held, which the registrations hold too
     warn_about_callbacks_not_registered_again();
@@ -675,7 +721,7 @@ uint64_t Model::run_iterations(const double iterations) {
   if (world == nullptr) {
     throw RuntimeError("Model was not initialized, call Model.initialize() first");
   }
-  return world->run_n_iterations(iterations, false);
+  return world->run_n_iterations(iterations_to_run, false);
 }
 
 

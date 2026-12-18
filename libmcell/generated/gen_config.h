@@ -46,7 +46,8 @@ class PythonExportContext;
         const double initial_time_ = 0, \
         std::shared_ptr<RngState> initial_rng_state_ = nullptr, \
         const bool append_to_count_output_data_ = false, \
-        const bool continue_after_sigalrm_ = false \
+        const bool continue_after_sigalrm_ = false, \
+        const bool checkpoint_at_run_iterations_end_ = false \
     ) { \
       class_name = "Config"; \
       seed = seed_; \
@@ -72,6 +73,7 @@ class PythonExportContext;
       initial_rng_state = initial_rng_state_; \
       append_to_count_output_data = append_to_count_output_data_; \
       continue_after_sigalrm = continue_after_sigalrm_; \
+      checkpoint_at_run_iterations_end = checkpoint_at_run_iterations_end_; \
       postprocess_in_ctor(); \
       check_semantics(); \
     } \
@@ -494,6 +496,23 @@ public:
   virtual bool get_continue_after_sigalrm() const {
     cached_data_are_uptodate = false; // arrays and other data can be modified through getters
     return continue_after_sigalrm;
+  }
+
+  bool checkpoint_at_run_iterations_end;
+  virtual void set_checkpoint_at_run_iterations_end(const bool new_checkpoint_at_run_iterations_end_) {
+    if (initialized) {
+      throw RuntimeError("Value 'checkpoint_at_run_iterations_end' of " + get_object_description() + " "
+                         "cannot be set after model is initialized.");
+    }
+    if (kept_from_checkpoint) {
+      throw_kept_from_checkpoint("checkpoint_at_run_iterations_end");
+    }
+    cached_data_are_uptodate = false;
+    checkpoint_at_run_iterations_end = new_checkpoint_at_run_iterations_end_;
+  }
+  virtual bool get_checkpoint_at_run_iterations_end() const {
+    cached_data_are_uptodate = false; // arrays and other data can be modified through getters
+    return checkpoint_at_run_iterations_end;
   }
 
   // --- methods ---

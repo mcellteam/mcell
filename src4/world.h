@@ -93,9 +93,12 @@ public:
     signaled_checkpoint_model = model;
   }
 
-  // iteration 0 asks for the start of the iteration after the current one, read when the
-  // request is made; an iteration that has already started when the simulation takes up
-  // the request is moved to the start of the first one that hasn't
+  /// asks for a checkpoint at the start of iteration; iteration 0 asks for the start of the
+  /// iteration after the current one, read when the request is made, or with
+  /// `config.checkpoint_at_run_iterations_end` for where a call of run_n_iterations starts or
+  /// ends, which the scheduler chooses when it takes up the request
+  /// (Scheduler::schedule_events_from_async_queue); an iteration that has already started then
+  /// is moved to the start of the first one that hasn't
   void schedule_checkpoint_event(
       const uint64_t iteration, const bool continue_simulation, const API::CheckpointSaveEventContext& ctx);
 

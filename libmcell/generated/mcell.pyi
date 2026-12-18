@@ -398,7 +398,8 @@ class Config():
             initial_time : float = 0,
             initial_rng_state : RngState = None,
             append_to_count_output_data : bool = False,
-            continue_after_sigalrm : bool = False
+            continue_after_sigalrm : bool = False,
+            checkpoint_at_run_iterations_end : bool = False
         ):
         self.seed = seed
         self.time_step = time_step
@@ -423,6 +424,7 @@ class Config():
         self.initial_rng_state = initial_rng_state
         self.append_to_count_output_data = append_to_count_output_data
         self.continue_after_sigalrm = continue_after_sigalrm
+        self.checkpoint_at_run_iterations_end = checkpoint_at_run_iterations_end
 
 
 class Count():

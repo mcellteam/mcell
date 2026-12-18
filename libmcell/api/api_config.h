@@ -43,16 +43,12 @@ public:
   // Model.initialize() marks Config as initialized, so the generated setters of
   // the other values refuse changes after it: initialize() copies them into the
   // simulation, so a later change would be ignored by the run but written into
-  // the next checkpoint. These run-control values stay settable.
-  // total_iterations is also read during the run, e.g. for checkpoint
-  // directory names; memory_limit_gb and continue_after_sigalrm, like
-  // notifications and warnings, apply from the next resume.
-  /// settable after Model.initialize() too, which the generated setter refuses
-  void set_total_iterations(const double new_total_iterations_) override {
-    cached_data_are_uptodate = false;
-    total_iterations = new_total_iterations_;
-  }
-
+  // the next checkpoint. These run-control values stay settable:
+  // memory_limit_gb and continue_after_sigalrm, like notifications and warnings,
+  // apply from the next resume. total_iterations is refused too (decision 3A of
+  // 2026-12-18): the names of the run's files and folders have as many digits as
+  // the value that initialize() copies, and Model.run_iterations refuses to run
+  // past it; a resumed model may set it before initialize()
   /// settable after Model.initialize() too, which the generated setter refuses
   void set_memory_limit_gb(const int new_memory_limit_gb_) override {
     cached_data_are_uptodate = false;

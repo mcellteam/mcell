@@ -201,12 +201,22 @@ static void schedule_checkpoint_event_at_time(
 void World::schedule_checkpoint_event(
     const uint64_t iteration, const bool continue_simulation, const API::CheckpointSaveEventContext& ctx) {
 
-  // iteration 0 asks for the iteration after the current one, as it is when the request is
-  // made: by Model.schedule_checkpoint, also from another thread (a single 64-bit read, as in
-  // Model::schedule_checkpoint), or by check_checkpointing_signal at the start of a loop step
-  const uint64_t event_iteration = (iteration == 0) ? stats.get_current_iteration() + 1 : iteration;
-  schedule_checkpoint_event_at_time(
-      scheduler, static_cast<double>(event_iteration), continue_simulation, ctx);
+  double event_time;
+  if (iteration != 0) {
+    event_time = static_cast<double>(iteration);
+  }
+  else if (!config.checkpoint_at_run_iterations_end) {
+    // iteration 0 asks for the iteration after the current one, as it is when the request is
+    // made: by Model.schedule_checkpoint, also from another thread (a single 64-bit read, as in
+    // Model::schedule_checkpoint), or by check_checkpointing_signal at the start of a loop step
+    event_time = static_cast<double>(stats.get_current_iteration() + 1);
+  }
+  else {
+    // a time that has passed: when the simulation takes up the request, the scheduler moves it
+    // to where a call of run_n_iterations starts or ends (Scheduler::schedule_events_from_async_queue)
+    event_time = TIME_SIMULATION_START;
+  }
+  schedule_checkpoint_event_at_time(scheduler, event_time, continue_simulation, ctx);
 }
 
 
@@ -308,6 +318,8 @@ void World::init_simulation(const double start_time) {
   stats.reset(false);
 
   init_fpu();
+
+  scheduler.set_checkpoint_at_run_iterations_end(config.checkpoint_at_run_iterations_end);
 
   // the converters stopped the run on counted objects that aren't watertight
   // (MeshUtils::check_usage)
@@ -435,6 +447,21 @@ uint64_t World::run_n_iterations(const uint64_t num_iterations, const bool termi
   uint64_t output_frequency = determine_output_frequency(total_iterations);
   uint64_t this_run_first_iteration = stats.get_current_iteration();
   uint64_t& current_iteration = stats.get_current_iteration();
+
+  // where this call starts and ends, for the checkpoint requests whose iteration MCell
+  // chooses (config.checkpoint_at_run_iterations_end); also when an error leaves the call
+  scheduler.begin_run_iterations(
+      static_cast<double>(this_run_first_iteration),
+      static_cast<double>(this_run_first_iteration + num_iterations));
+  struct EndRunIterations {
+    EndRunIterations(Scheduler& scheduler_, const uint64_t& current_iteration_) :
+        scheduler(scheduler_), current_iteration(current_iteration_) { }
+    ~EndRunIterations() {
+      scheduler.end_run_iterations(static_cast<double>(current_iteration));
+    }
+    Scheduler& scheduler;
+    const uint64_t& current_iteration;
+  } end_run_iterations(scheduler, current_iteration);
 
   if (current_iteration == 0 && config.iteration_report) {
     cout << "Iterations: " << current_iteration << " of " << total_iterations << "\n";
