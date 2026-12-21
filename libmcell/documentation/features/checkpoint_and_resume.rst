@@ -25,9 +25,14 @@ A resumed simulation:
 * calls the callbacks of the simulation that saved the checkpoint, once it has
   registered them again (`Callbacks on a resume`_);
 * may run a changed model: the changes are made before the simulation
-  continues (`Changing the model on a resume`_).
+  continues (`Changing the model on a resume`_);
+* may be coupled to another simulator, such as NEURON, that exchanges data
+  with MCell between calls of ``model.run_iterations()``: the checkpoint is
+  saved right after an exchange, and the other simulator saves its state into
+  it (`Coupled simulations`_).
 
-The `Example`_ at the end shows all three.
+The `Example`_ shows the first three, and `Example: a coupled simulation`_ the
+fourth.
 
 NOTE: this documentation is not generated automatically and may get out of date.
 Check the generated API reference when needed.
@@ -50,6 +55,13 @@ A simulation asks for a checkpoint in one of these ways:
   the simulation stops;
 * the signal SIGALRM asks for the same as SIGUSR2, or as SIGUSR1 when
   :ref:`Config.continue_after_sigalrm <Config__continue_after_sigalrm>` is True.
+
+When
+:ref:`Config.checkpoint_at_run_iterations_end <Config__checkpoint_at_run_iterations_end>`
+is True, the requests that would be saved at the start of the next iteration
+are saved where the running call of
+:ref:`Model.run_iterations <Model__run_iterations>` ends instead, for a
+simulation coupled to another simulator (`Coupled simulations`_).
 
 MCell handles these signals from :ref:`Model.initialize <Model__initialize>`
 to :ref:`Model.end_simulation <Model__end_simulation>`, except on Windows. A
@@ -331,7 +343,129 @@ and the resumed simulation keeps their times. A stop at a checkpoint
 (``continue_simulation=False``) therefore isn't the end of a call in this
 sense: the resumed simulation continues as the call that stopped would have,
 and the checkpoint's own ``model.py`` runs the remaining iterations in one
-call.
+call. `The order of events in an iteration`_ gives the barriers with the other
+events of an iteration.
+
+
+The order of events in an iteration
+###################################
+
+Iteration N runs from time N * time_step to (N + 1) * time_step. What a model
+sees of it happens in this order:
+
+#. the checkpoints at iteration N are saved, and the functions registered with
+   :ref:`Model.register_checkpoint_callback <Model__register_checkpoint_callback>`
+   are called;
+#. the releases timed in the iteration are made, in the order of their
+   release times: with a time step of 1 µs, a release at 10.5 µs is made in
+   iteration 10, and its molecules start at 10.5 µs;
+#. the counts write their rows for time N * time_step;
+#. the visualization outputs write their frames of iteration N;
+#. the concentration and flux clamps of volume molecules release their
+   molecules;
+#. the volume and surface molecules diffuse and react up to
+   (N + 1) * time_step, and the functions registered with
+   :ref:`Model.register_reaction_callback <Model__register_reaction_callback>`
+   and
+   :ref:`Model.register_mol_wall_hit_callback <Model__register_mol_wall_hit_callback>`
+   are called;
+#. MCell checks for Ctrl-C: when it was pressed, MCell writes the count rows
+   up to this iteration, and ``model.run_iterations()`` raises
+   KeyboardInterrupt.
+
+A count row at time N * time_step therefore holds the releases of iteration N,
+also those timed later in it, and the reactions of iterations 0 to N - 1.
+
+Releases, counts, visualization outputs and the end of each call of
+``model.run_iterations()`` are barriers: the diffusion step of a volume or
+surface molecule ends at the next barrier at the latest. A checkpoint isn't a
+barrier. A checkpoint at the iteration of a barrier holds no molecule
+simulated past its time, while one at another iteration can
+(`Identical results`_).
+
+A call of :ref:`Model.run_iterations <Model__run_iterations>` that ends at
+iteration N returns after iteration N - 1 and runs no event of iteration N.
+:ref:`Model.initialize <Model__initialize>`
+runs no event of iteration 0 either: the releases at time 0 come with the
+first call. When a call returns:
+
+* no volume or surface molecule is simulated past N * time_step;
+* the counts have their rows up to iteration N - 1, and
+  :ref:`Count.get_current_value <Count__get_current_value>` gives their values
+  at N * time_step, before the releases of iteration N. MCell writes the rows
+  into the files in batches, so a file may not hold the last ones yet;
+* the next call starts with iteration N, and so with its checkpoint saves,
+  which hold what code between the calls changed, such as rates, or molecules
+  released or removed;
+* :ref:`Model.save_checkpoint <Model__save_checkpoint>` called between the
+  calls saves at once;
+* after the last call, :ref:`Model.end_simulation <Model__end_simulation>`
+  runs iteration N up to its visualization output: the checkpoint saves, the
+  releases, the count rows and the frames. When the last call stopped at a
+  checkpoint, it runs none of them.
+
+
+Coupled simulations
+###################
+
+In a coupled simulation, MCell runs together with another simulator, such as
+NEURON. The two exchange data between calls of
+:ref:`Model.run_iterations <Model__run_iterations>`, every n iterations: after
+a call, MCell sends what the other simulator needs, such as a count, and sets
+what it gets back, such as a rate, for the next call. The iterations at which
+they exchange are the exchange steps.
+
+At the end of a call, MCell's state, the run loop and the other simulator,
+which waits for MCell's data, belong together, so a checkpoint saved there is
+a consistent cut of the coupled simulation: a state from which both
+simulators can continue together. A checkpoint at an exchange step N
+is saved by the call that starts at N, before it simulates anything, so it
+holds the result of the exchange at N
+(`The order of events in an iteration`_). A coupled model gets its
+checkpoints there in two ways:
+
+* :ref:`Model.schedule_checkpoint <Model__schedule_checkpoint>` for an
+  exchange step saves there;
+* :ref:`Config.checkpoint_at_run_iterations_end <Config__checkpoint_at_run_iterations_end>`,
+  when True, saves the checkpoints whose iteration MCell chooses where the
+  running call ends: those of ``schedule_checkpoint`` with iteration 0, of the
+  signals, of ``save_checkpoint`` called during an iteration, and requests for
+  an iteration that had already started. They land on exchange steps when
+  every call ends at one. It is set before ``model.initialize()``, in
+  ``custom_config`` for a model exported from CellBlender, and a resumed model
+  takes it from the checkpoint. Its API reference gives the full rules.
+
+:ref:`Model.save_checkpoint <Model__save_checkpoint>` called between calls
+saves at once, wherever the loop calls it: called before the exchange, it
+saves a checkpoint without the exchange's result. A coupled model therefore
+asks for its checkpoints with ``schedule_checkpoint`` or a signal.
+
+MCell saves only its own state. ``custom_save_checkpoint``, which MCell calls
+at every save, has the other simulator save its state into ``info.dir``, the
+checkpoint's folder, and ``custom_resume_and_run`` starts the other simulator
+from there before it runs the loop (`The hooks of customization.py`_). The
+resumed simulation gives the same results as one that wasn't stopped
+(`Identical results`_) when:
+
+* the other simulator resumes exactly from the state it saved;
+* the resumed loop makes the same exchanges as the original one, at the same
+  iterations;
+* the exchange at the checkpoint's iteration isn't made again: the checkpoint
+  holds its result.
+
+So a coupled loop doesn't exchange again before a call of
+``model.run_iterations()`` has finished, also on a resume. A run from the
+start may exchange once before its first call, to start from the other
+simulator's initial values. A resumed run starts with the call that begins at
+the checkpoint's iteration, and neither simulator sends or receives anything
+before it. An exchange made again on a resume would give the other simulator
+the same data twice: a state that changes at each exchange would then differ
+from the original run's, and so would the results.
+
+A call that stops at a checkpoint returns fewer iterations than it was asked
+for, and the loop ends there. ``model.end_simulation()`` may save a checkpoint
+too, at the last iteration, so the loop calls it before it stops the other
+simulator. `Example: a coupled simulation`_ shows such a loop.
 
 
 Known limits
@@ -519,3 +653,242 @@ The run without a stop also ends with ``reaction callback calls: 25``, and both
 ``diff`` commands print nothing. Uncommented, the rate change in
 ``custom_resume_and_run`` applies from iteration 10 on: the rows of the count
 files up to 10 µs stay the same, and the later ones change.
+
+
+Example: a coupled simulation
+#############################
+
+A Python API model in which volume molecules a and b react to c in a box,
+coupled to a partner process that stands in for another simulator, such as
+NEURON. After each call of ``model.run_iterations(10)``, MCell sends the partner
+the count of a, and the partner returns the rate of the reaction, from a state x
+that it updates with each count. The first exchange, before the first call,
+sends a count of 0: the releases at time 0 come with the first call
+(`The order of events in an iteration`_).
+
+``model.py`` sets
+:ref:`Config.checkpoint_at_run_iterations_end <Config__checkpoint_at_run_iterations_end>`.
+With an argument T, a reaction callback asks for a checkpoint and a stop at
+its first reaction from T µs on, with
+:ref:`Model.schedule_checkpoint <Model__schedule_checkpoint>` and iteration 0:
+MCell chooses the iteration, the end of the running call, which is an exchange
+step. ``custom_save_checkpoint`` has the partner save x into the checkpoint,
+and ``custom_resume_and_run`` starts the partner from it and runs the loop
+without a first exchange.
+
+The partner runs in a process of its own, which ``multiprocessing`` starts
+with its spawn method, available on every platform. The new process imports
+``model.py`` again, so ``model.py`` builds and runs the model only under
+``if __name__ == '__main__':``, and the partner's function is in
+``customization.py``. The checkpoint's own ``model.py`` doesn't resume the
+simulation when the partner's process imports it.
+
+``model.py``:
+
+.. code-block:: python
+
+   import os
+   import sys
+
+   MCELL_PATH = os.environ.get('MCELL_PATH', '')
+   if MCELL_PATH:
+       sys.path.append(os.path.join(MCELL_PATH, 'lib'))
+   else:
+       print('Error: variable MCELL_PATH that is used to find the mcell library was not set.')
+       sys.exit(1)
+
+   import mcell as m
+
+   import customization
+
+   # the partner's process imports this file again: the model is built and run only
+   # when the file is run
+   if __name__ == '__main__':
+       # with an argument T, the run stops at a checkpoint that the first reaction
+       # from T µs on asks for
+       T = float(sys.argv[1]) * 1e-6 if len(sys.argv) > 1 else None
+
+       model = m.Model()
+       model.config.seed = 1
+       model.config.time_step = 1e-6
+       model.config.total_iterations = 40
+       # checkpoints whose iteration MCell chooses are saved where the running call of
+       # run_iterations ends, an exchange step
+       model.config.checkpoint_at_run_iterations_end = True
+
+       # volume molecules a and b react to c, at the rate that the partner sets
+       a = m.Species(name='a', diffusion_constant_3d=1e-6)
+       b = m.Species(name='b', diffusion_constant_3d=1e-6)
+       c = m.Species(name='c', diffusion_constant_3d=1e-6)
+       model.add_species(a)
+       model.add_species(b)
+       model.add_species(c)
+       model.add_reaction_rule(m.ReactionRule(
+           name='a_b_to_c', reactants=[a.inst(), b.inst()], products=[c.inst()], fwd_rate=1e8))
+
+       box = m.geometry_utils.create_box('box', 1)
+       model.add_geometry_object(box)
+
+       model.add_release_site(m.ReleaseSite(
+           name='rel_a', complex=a.inst(), region=box, number_to_release=5000))
+       model.add_release_site(m.ReleaseSite(
+           name='rel_b', complex=b.inst(), region=box, number_to_release=5000))
+
+       for s in [a, b, c]:
+           model.add_count(m.Count(
+               name=s.name, expression=m.CountTerm(species_pattern=s.inst()),
+               file_name='./react_data/seed_00001/' + s.name + '.dat'))
+
+       model.add_viz_output(m.VizOutput(
+           output_files_prefix='./viz_data/seed_00001/Scene', every_n_timesteps=10))
+
+       # custom_save_checkpoint has the partner save its state into each checkpoint
+       model.register_checkpoint_callback(
+           lambda info, model: customization.custom_save_checkpoint(model, info), model)
+
+       model.initialize()
+       customization.run_coupled(model, None, T)
+
+``customization.py``:
+
+.. code-block:: python
+
+   import json
+   import multiprocessing
+   import os
+
+   # MCell and the partner exchange data after each call of run_iterations
+   EXCHANGE_EVERY = 10
+
+   # MCell's end of the pipe to the partner
+   partner_conn = None
+
+
+   def partner(mcell_conn, checkpoint_dir):
+       # stands in for another simulator: its state x follows MCell's count of a,
+       # and gives the rate of a_b_to_c
+       x = 0.0
+       if checkpoint_dir is not None:
+           # a resumed partner starts from the state it saved into the checkpoint
+           with open(os.path.join(checkpoint_dir, 'partner.json')) as f:
+               x = json.load(f)['x']
+       while True:
+           message = mcell_conn.recv()
+           if message[0] == 'count':
+               x += 0.1 * (message[1] - x)
+               mcell_conn.send(1e8 * (1 + x / 1000))
+           elif message[0] == 'save':
+               with open(os.path.join(message[1], 'partner.json'), 'w') as f:
+                   json.dump({'x': x}, f)
+               mcell_conn.send('saved')
+           else:
+               return
+
+
+   def exchange(model, iteration):
+       # MCell sends the count of a, the partner returns the rate of a_b_to_c
+       count = model.find_count('a').get_current_value()
+       partner_conn.send(('count', count))
+       rate = partner_conn.recv()
+       model.find_reaction_rule('a_b_to_c').fwd_rate = rate
+       print(f'exchange at iteration {iteration}: count of a {count:g}, rate of a_b_to_c {rate:g}')
+
+
+   def stop_at_time(info, context):
+       # asks once for a checkpoint at an iteration that MCell chooses, and a stop there
+       if context['T'] is not None and info.time >= context['T']:
+           context['T'] = None
+           context['model'].schedule_checkpoint(0, continue_simulation=False)
+
+
+   def run_coupled(model, checkpoint_dir, T):
+       global partner_conn
+       # spawn starts the partner in a new Python process, on every platform; a daemon
+       # process ends with this one, also after an error
+       ctx = multiprocessing.get_context('spawn')
+       partner_conn, mcell_conn = ctx.Pipe()
+       partner_process = ctx.Process(
+           target=partner, args=(mcell_conn, checkpoint_dir), daemon=True)
+       partner_process.start()
+
+       # registered in every run: a resumed run registers again the callbacks of the
+       # run that saved its checkpoint
+       model.register_reaction_callback(
+           stop_at_time, {'model': model, 'T': T}, model.find_reaction_rule('a_b_to_c'))
+
+       iteration = model.config.initial_iteration
+       if checkpoint_dir is None:
+           # a run from the start exchanges before its first call; a resumed run doesn't:
+           # its checkpoint holds the result of the exchange at its iteration
+           exchange(model, iteration)
+       while iteration < model.config.total_iterations:
+           done = model.run_iterations(EXCHANGE_EVERY)
+           iteration += done
+           if done < EXCHANGE_EVERY:
+               break  # stopped at a checkpoint
+           exchange(model, iteration)
+
+       # end_simulation() may save a checkpoint, which needs the partner
+       model.end_simulation()
+       partner_conn.send(('stop',))
+       partner_process.join()
+
+
+   def custom_save_checkpoint(model, info):
+       # MCell saves only its own state: the partner saves its state into the checkpoint
+       partner_conn.send(('save', info.dir))
+       partner_conn.recv()
+
+
+   def custom_resume_and_run(model, checkpoint_dir):
+       model.initialize()
+       run_coupled(model, checkpoint_dir, None)
+
+With MCELL_PATH set (:ref:`setting_system_variables`), these commands run the
+model once without a stop, and once stopped at the checkpoint that the first
+reaction from 13 µs on asks for and resumed, each in its own folder, and then
+compare the results:
+
+.. code-block:: text
+
+   mkdir uninterrupted stopped
+   cp model.py customization.py uninterrupted/
+   cp model.py customization.py stopped/
+   cd uninterrupted
+   python3 model.py
+   cd ../stopped
+   python3 model.py 13
+   python3 checkpoints/seed_00001/it_20/model.py
+   cd ..
+   diff -r uninterrupted/react_data stopped/react_data
+   diff -r uninterrupted/viz_data stopped/viz_data
+
+``python3 model.py 13`` prints, among other lines:
+
+.. code-block:: text
+
+   exchange at iteration 0: count of a 0, rate of a_b_to_c 1e+08
+   exchange at iteration 10: count of a 4960, rate of a_b_to_c 1.496e+08
+   exchange at iteration 20: count of a 4892, rate of a_b_to_c 1.9356e+08
+   Saved checkpoint in iteration 20 into checkpoints/seed_00001/it_20/
+   Iteration 20, simulation finished successfully, terminated with a checkpoint
+
+That reaction asked for the checkpoint during the call from 10 to 20, so it was
+saved at 20, after the exchange at 20. Without the switch, it would have been
+saved at 14, inside the call, and the resumed loop would exchange at 24 and 34
+instead of 20 and 30. Its next call would then end at 44, after
+``config.total_iterations``, 40, and
+:ref:`Model.run_iterations <Model__run_iterations>` would refuse it with
+RuntimeError. The checkpoint's folder holds ``partner.json`` next to MCell's
+files. The resume prints, among other lines:
+
+.. code-block:: text
+
+   Iterations: 20 of 40 (resuming a checkpoint)
+   exchange at iteration 30: count of a 4828, rate of a_b_to_c 2.32484e+08
+   exchange at iteration 40: count of a 4729, rate of a_b_to_c 2.66526e+08
+   Iteration 40, simulation finished successfully
+
+The resumed run doesn't exchange at 20 again: its first exchange follows its
+first call. The run without a stop prints the same five exchanges, and both
+``diff`` commands print nothing.
