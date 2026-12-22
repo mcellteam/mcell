@@ -217,6 +217,10 @@ public:
     }
   }
 
+  /// for the methods that run the simulation or save it, after an error, such as one in a
+  /// reaction callback, left an iteration half done; called from any thread
+  void error_if_iteration_half_done(const char* method_name) const;
+
   /// a new Config would bypass the refusal of changes by the setters of Config
   void set_config(const Config& new_config_) override {
     if (initialized) {

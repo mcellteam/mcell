@@ -20,6 +20,7 @@
 #endif
 #include <functional>
 #include <chrono>
+#include <exception>
 
 #include <vector>
 #include <string>
@@ -83,6 +84,13 @@ public:
       const bool terminate_last_iteration_after_viz_output = false // used when ending simulation
   );
   void end_simulation(const bool print_final_report = true);
+
+  /// for an event at the end of an iteration, such as the check for Ctrl-C: the running call of
+  /// run_n_iterations ends where this iteration ends, as if it had been asked for fewer
+  /// iterations, and raises error; the simulation can go on with the next call
+  void end_run_n_iterations_with_error(const std::exception_ptr& error) {
+    run_n_iterations_error = error;
+  }
 
   // used by converters
   void create_initial_surface_region_release_event();
@@ -312,6 +320,9 @@ private:
   // set in run_n_iterations to know whether we should report
   // final viz and rxn output in end_simulation
   bool run_n_iterations_terminated_with_checkpoint;
+
+  // see end_run_n_iterations_with_error; nullptr when there is no error to raise
+  std::exception_ptr run_n_iterations_error;
 
   // used to know whether we already reported final simulation stats
   bool simulation_ended;

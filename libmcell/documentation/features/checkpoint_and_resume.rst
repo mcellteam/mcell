@@ -370,8 +370,9 @@ sees of it happens in this order:
    :ref:`Model.register_mol_wall_hit_callback <Model__register_mol_wall_hit_callback>`
    are called;
 #. MCell checks for Ctrl-C: when it was pressed, MCell writes the count rows
-   up to this iteration, and ``model.run_iterations()`` raises
-   KeyboardInterrupt.
+   up to this iteration, and the call of ``model.run_iterations()`` ends and
+   raises KeyboardInterrupt. The simulation can go on, end or be saved as after
+   any other call.
 
 A count row at time N * time_step therefore holds the releases of iteration N,
 also those timed later in it, and the reactions of iterations 0 to N - 1.
@@ -403,6 +404,13 @@ first call. When a call returns:
   runs iteration N up to its visualization output: the checkpoint saves, the
   releases, the count rows and the frames. When the last call stopped at a
   checkpoint, it runs none of them.
+
+An error raised in a function registered for reactions or wall hits ends the
+call in the middle of an iteration: some molecules were simulated in it and
+others weren't, so the simulation can neither go on nor be saved.
+:ref:`Model.end_simulation <Model__end_simulation>` then only writes the count
+rows up to that iteration. Ctrl-C pressed while such a function runs raises
+KeyboardInterrupt in the function, which is such an error.
 
 
 Coupled simulations

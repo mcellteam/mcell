@@ -20,6 +20,7 @@
 #include <signal.h>
 
 #include <fstream>
+#include <utility>
 
 #include "rng.h" // MCell 3
 #include "logging.h"
@@ -439,6 +440,18 @@ uint64_t World::time_to_iteration(const double time) {
 }
 
 
+// creates an event that is used to check whether simulation should end right after the last viz
+// output, also serves as a simulation barrier to not to do diffusion after this point in time
+static RunNIterationsEndEvent* schedule_run_n_iterations_end_event(
+    Scheduler& scheduler, const uint64_t iteration) {
+  RunNIterationsEndEvent* event = new RunNIterationsEndEvent();
+  event->event_time = iteration;
+  event->periodicity_interval = 0; // these markers are inserted into every time step
+  scheduler.schedule_event(event);
+  return event;
+}
+
+
 uint64_t World::run_n_iterations(const uint64_t num_iterations, const bool terminate_last_iteration_after_viz_output) {
 
   release_assert(simulation_initialized);
@@ -447,12 +460,14 @@ uint64_t World::run_n_iterations(const uint64_t num_iterations, const bool termi
   uint64_t output_frequency = determine_output_frequency(total_iterations);
   uint64_t this_run_first_iteration = stats.get_current_iteration();
   uint64_t& current_iteration = stats.get_current_iteration();
+  // where this call ends, earlier after end_run_n_iterations_with_error
+  uint64_t end_iteration = this_run_first_iteration + num_iterations;
 
   // where this call starts and ends, for the checkpoint requests whose iteration MCell
   // chooses (config.checkpoint_at_run_iterations_end); also when an error leaves the call
   scheduler.begin_run_iterations(
       static_cast<double>(this_run_first_iteration),
-      static_cast<double>(this_run_first_iteration + num_iterations));
+      static_cast<double>(end_iteration));
   struct EndRunIterations {
     EndRunIterations(Scheduler& scheduler_, const uint64_t& current_iteration_) :
         scheduler(scheduler_), current_iteration(current_iteration_) { }
@@ -468,7 +483,7 @@ uint64_t World::run_n_iterations(const uint64_t num_iterations, const bool termi
   }
 
   // information for scheduling of RunNIterationsEndEvent
-  bool run_n_iters_end_event_created = false;
+  RunNIterationsEndEvent* run_n_iterations_end_event = nullptr;
   uint64_t iteration_to_create_run_n_iters_end_event;
   if (num_iterations <= ITERATIONS_BEFORE_RUN_N_ITERATIONS_END_EVENT) {
     // schedule right away
@@ -477,21 +492,15 @@ uint64_t World::run_n_iterations(const uint64_t num_iterations, const bool termi
   else {
     // schedule later
     iteration_to_create_run_n_iters_end_event =
-        this_run_first_iteration + num_iterations - ITERATIONS_BEFORE_RUN_N_ITERATIONS_END_EVENT;
+        end_iteration - ITERATIONS_BEFORE_RUN_N_ITERATIONS_END_EVENT;
   }
 
   do {
     check_checkpointing_signal();
 
-    if (!run_n_iters_end_event_created && iteration_to_create_run_n_iters_end_event == current_iteration) {
-      // create event that is used to check whether simulation should end right after the last viz output,
-      // also serves as a simulation barrier to not to do diffusion after this point in time
+    if (run_n_iterations_end_event == nullptr && iteration_to_create_run_n_iters_end_event == current_iteration) {
       // must not be created right away when run_n_iterations is called because this might require too much memory
-      RunNIterationsEndEvent* run_n_iterations_end_event = new RunNIterationsEndEvent();
-      run_n_iterations_end_event->event_time = this_run_first_iteration + num_iterations;
-      run_n_iterations_end_event->periodicity_interval = 0; // these markers are inserted into every time step
-      scheduler.schedule_event(run_n_iterations_end_event);
-      run_n_iters_end_event_created = true;
+      run_n_iterations_end_event = schedule_run_n_iterations_end_event(scheduler, end_iteration);
     }
 
     // current_iteration corresponds to the number of executed time steps
@@ -511,7 +520,7 @@ uint64_t World::run_n_iterations(const uint64_t num_iterations, const bool termi
 #endif
 
     // terminate simulation if we executed the right number of iterations
-    if (current_iteration >= this_run_first_iteration + num_iterations) {
+    if (current_iteration >= end_iteration) {
       break;
     }
 
@@ -532,6 +541,15 @@ uint64_t World::run_n_iterations(const uint64_t num_iterations, const bool termi
 
     // this is where events get executed
     EventExecutionInfo event_info = scheduler.handle_next_event();
+
+    if (run_n_iterations_error != nullptr && current_iteration + 1 < end_iteration) {
+      // the call ends where this iteration ends, and not where it was asked to end
+      if (run_n_iterations_end_event != nullptr) {
+        run_n_iterations_end_event->is_call_end = false;
+      }
+      end_iteration = current_iteration + 1;
+      run_n_iterations_end_event = schedule_run_n_iterations_end_event(scheduler, end_iteration);
+    }
 
     // report progress
     if (current_iteration > previous_iteration) {
@@ -573,7 +591,7 @@ uint64_t World::run_n_iterations(const uint64_t num_iterations, const bool termi
     ) {
       assert(
           event_info.return_from_run_iterations ||
-          current_iteration == this_run_first_iteration + num_iterations - 1);
+          current_iteration == end_iteration - 1);
 
       if (event_info.type_index == EVENT_TYPE_INDEX_CALL_START_ITERATION_CHECKPOINT) {
         run_n_iterations_terminated_with_checkpoint = true;
@@ -592,6 +610,9 @@ uint64_t World::run_n_iterations(const uint64_t num_iterations, const bool termi
   fflush(stderr);
 #endif
 
+  if (run_n_iterations_error != nullptr) {
+    std::rethrow_exception(std::exchange(run_n_iterations_error, nullptr));
+  }
   return current_iteration - this_run_first_iteration;
 }
 
@@ -679,15 +700,18 @@ void World::end_simulation(const bool print_final_report) {
 
   // - execute all events up to the last viz output
   //   to produce viz output and counts for the last iteration
-  // - must not be done if we ended with checkpoint
-  if (!run_n_iterations_terminated_with_checkpoint) {
+  // - must not be done if we ended with checkpoint, or when an error left the last
+  //   iteration half done
+  const bool ended_by_error = scheduler.is_iteration_half_done();
+  if (!run_n_iterations_terminated_with_checkpoint && !ended_by_error) {
     run_n_iterations(1, true);
   }
 
   flush_and_close_buffers();
 
   if (print_final_report) {
-    cout << "Iteration " << stats.get_current_iteration() << ", simulation finished successfully";
+    cout << "Iteration " << stats.get_current_iteration() <<
+        (ended_by_error ? ", simulation ended by an error" : ", simulation finished successfully");
     if (run_n_iterations_terminated_with_checkpoint) {
       cout << ", terminated with a checkpoint";
     }
@@ -721,8 +745,8 @@ void World::end_simulation(const bool print_final_report) {
   BNG::append_to_report(config.get_run_report_file_name(),
       "Simulation ended at iteration " + to_string(stats.get_current_iteration()) +
       " and time " + BNG::get_current_date_time() + ", " +
-      ((run_n_iterations_terminated_with_checkpoint) ?
-          "terminated due to checkpoint.\n" :
+      (run_n_iterations_terminated_with_checkpoint ? "terminated due to checkpoint.\n" :
+       ended_by_error ? "terminated due to an error.\n" :
           std::string(RUN_REPORT_FINISHED) + "\nFINISHED\n"));
 
   simulation_ended = true;

@@ -330,9 +330,9 @@ double Scheduler::get_first_open_run_iterations_time(const double first_open_ite
     // World::end_simulation
     return run_iterations_end_time;
   }
-  // between calls, when the iteration at which the last call returned has started: an
-  // error left the call in the middle of it, or World::end_simulation ran its events up to
-  // the last visualization output; the end of the next call isn't known yet
+  // between calls, when the iteration at which the last call returned has started: an error
+  // left it half done, or World::end_simulation ran its events up to the last visualization
+  // output; no call of World::run_n_iterations should follow
   return first_open_iteration_time;
 }
 
@@ -418,13 +418,14 @@ EventExecutionInfo Scheduler::handle_next_event() {
     event->step();
   }
   catch (...) {
-    // the error goes to the caller of Model.run_iterations, which may continue the
-    // simulation; a checkpoint save that raised has ended its requests and its event
-    // group (save_checkpoint_func), so its event is dropped
+    // the error goes to the caller of Model.run_iterations
     event_being_executed = nullptr;
-    if (event->type_index == EVENT_TYPE_INDEX_CALL_START_ITERATION_CHECKPOINT) {
-      delete event;
+    if (event->type_index != EVENT_TYPE_INDEX_CALL_START_ITERATION_CHECKPOINT) {
+      iteration_half_done = true;
     }
+    // else a checkpoint save, which comes before the iteration's other events: the simulation
+    // may go on, and the save has ended its requests and its event group (save_checkpoint_func)
+    delete event;
     throw;
   }
   event_being_executed = nullptr;

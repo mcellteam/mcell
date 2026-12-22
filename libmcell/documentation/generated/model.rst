@@ -142,6 +142,18 @@ run_iterations (iterations: float) -> int
   | A call that would end after iteration config.total_iterations is refused
   | with RuntimeError; to run more iterations, set a larger
   | config.total_iterations before Model.initialize().
+  | Ctrl-C is checked at the end of each iteration\: the call ends there and
+  | raises KeyboardInterrupt. The simulation can go on or end, as after a call
+  | that was asked for fewer iterations.
+  | An error raised in a function registered with Model.register_reaction_callback
+  | or Model.register_mol_wall_hit_callback leaves the iteration half done\: this
+  | method raises the error, and the simulation can't go on. Model.run_iterations,
+  | Model.save_checkpoint and Model.schedule_checkpoint then raise RuntimeError,
+  | and Model.end_simulation only writes the count rows up to that iteration.
+  | Ctrl-C pressed while such a function runs raises KeyboardInterrupt in the
+  | function, which is such an error. A script that must be able to go on after
+  | any Ctrl-C can register its own SIGINT handler with signal.signal\: when the
+  | handler returns, nothing is raised and the call goes on.
 
 * | iterations: float
   | Number of iterations to run. Value is truncated to an integer.
@@ -156,8 +168,10 @@ end_simulation (print_final_report: bool=True)
 
   | Generates the last visualization and reaction output (if they are included 
   | in the model), then flushes all buffers and optionally prints simulation report. 
-  | Buffers are also flushed when the Model object is destroyed such as when Ctrl-C
-  | is pressed during simulation.
+  | Buffers are also flushed when the Model object is destroyed, and when Ctrl-C ends
+  | a call of Model.run_iterations.
+  | After an error that left an iteration half done (see Model.run_iterations), the last
+  | visualization and reaction output isn't generated.
 
 * | print_final_report: bool = True
   | Print information on simulation time and counts of selected events.
@@ -449,7 +463,8 @@ register_mol_wall_hit_callback (function: Callable, # std::function<void(std::sh
 
   | Register a callback for event when a molecule hits a wall. 
   | May be called only after model initialization because it internally uses geometry object
-  | and species ids that are set during the initialization.
+  | and species ids that are set during the initialization. 
+  | If the function raises an error, the simulation can't go on, see Model.run_iterations.
 
 * | function: Callable, # std::function<void(std::shared_ptr<MolWallHitInfo>, py::object)>
   | Callback function to be called. 
@@ -488,7 +503,8 @@ register_reaction_callback (function: Callable, # std::function<py::object(std::
   | they will be removed automatically after return from this callback. 
   | Unlimited number of reaction callbacks is allowed. 
   | May be called only after model initialization because it internally uses 
-  | reaction rule ids that are set during the initialization.
+  | reaction rule ids that are set during the initialization. 
+  | If the function raises an error, the simulation can't go on, see Model.run_iterations.
 
 * | function: Callable, # std::function<py::object(std::shared_ptr<ReactionInfo>, py::object)>
   | Callback function to be called. 

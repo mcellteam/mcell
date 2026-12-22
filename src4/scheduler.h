@@ -131,7 +131,8 @@ public:
     checkpoint_at_run_iterations_end(false),
     run_iterations_start_time(TIME_SIMULATION_START),
     run_iterations_end_time(TIME_INVALID),
-    have_async_events_to_schedule(false) {
+    have_async_events_to_schedule(false),
+    iteration_half_done(false) {
   }
 
   // - scheduler becomes owner of the base_event object
@@ -215,6 +216,13 @@ public:
     return event_being_executed;
   }
 
+  /// true once an error has ended the step of an event other than a checkpoint save, such as
+  /// an error in a reaction or wall-hit callback: some molecules were simulated in that
+  /// iteration and others weren't, so the simulation can't go on; may be read from any thread
+  bool is_iteration_half_done() const {
+    return iteration_half_done;
+  }
+
   void print_periodic_stats() const {
     calendar.print_periodic_stats();
   }
@@ -262,6 +270,9 @@ private:
   // for a fast check without the mutex whether async_event_queue may have events;
   // set and cleared only with the mutex locked
   std::atomic<bool> have_async_events_to_schedule;
+
+  // see is_iteration_half_done
+  std::atomic<bool> iteration_half_done;
 };
 
 } // namespace mcell

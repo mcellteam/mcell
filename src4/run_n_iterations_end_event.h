@@ -36,7 +36,7 @@ public:
   }
 
   bool is_barrier() const override {
-    return true;
+    return is_call_end;
   }
 
   void dump(const std::string ind) const override {
@@ -44,6 +44,9 @@ public:
     std::string ind2 = ind + "  ";
     BaseEvent::dump(ind2);
   }
+
+  /// false when the call of World::run_n_iterations that scheduled this event ended earlier
+  bool is_call_end = true;
 };
 
 } /* namespace MCell */

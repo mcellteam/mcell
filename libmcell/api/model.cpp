@@ -696,8 +696,18 @@ static uint64_t get_iterations_to_run(const double iterations, const World& worl
 }
 
 
+void Model::error_if_iteration_half_done(const char* method_name) const {
+  if (world != nullptr && world->scheduler.is_iteration_half_done()) {
+    throw RuntimeError(S(NAME_CLASS_MODEL) + "." + method_name + "() cannot be called after an error ended " +
+        "iteration " + std::to_string(world->stats.get_current_iteration()) + " before it was complete. " +
+        NAME_CLASS_MODEL + "." + NAME_END_SIMULATION + "() writes the count rows up to this iteration.");
+  }
+}
+
+
 uint64_t Model::run_iterations(const double iterations) {
   error_if_checkpoint_callback_running(NAME_RUN_ITERATIONS);
+  error_if_iteration_half_done(NAME_RUN_ITERATIONS);
   // before anything that changes the state, so that a refused call changes nothing
   const uint64_t iterations_to_run =
       (world != nullptr) ? get_iterations_to_run(iterations, *world) : 0;
@@ -1210,6 +1220,7 @@ void Model::save_checkpoint(const std::string& custom_dir) {
   if (!initialized) {
     throw RuntimeError(S("Model must be initialized for ") + NAME_SAVE_CHECKPOINT + ".");
   }
+  error_if_iteration_half_done(NAME_SAVE_CHECKPOINT);
   if (callbacks.is_checkpoint_callback_running_on_this_thread()) {
     throw RuntimeError(S(NAME_CLASS_MODEL) + "." + NAME_SAVE_CHECKPOINT + "() cannot be called from " +
         "a function registered with " + NAME_CLASS_MODEL + "." + NAME_REGISTER_CHECKPOINT_CALLBACK + ".");
@@ -1262,6 +1273,7 @@ void Model::schedule_checkpoint(
   if (!initialized) {
     throw RuntimeError(S("Method ") + NAME_SCHEDULE_CHECKPOINT + " cannot be called before model initialization.");
   }
+  error_if_iteration_half_done(NAME_SCHEDULE_CHECKPOINT);
 
   // NOTE: accessing current iteration value asynchronously,
   // it is a 64-bit integer so write is done atomically with a single instruction

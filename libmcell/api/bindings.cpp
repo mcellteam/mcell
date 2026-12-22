@@ -251,9 +251,9 @@ void check_ctrl_c(const double current_time, World* world) {
     std::cout << "Caught Ctrl-C signal in iteration " << current_time << ".\n";
     std::cout << "Flushing buffers.\n";
     release_assert(world != nullptr);
-    world->flush_and_close_buffers();
-
-    throw py::python_error();
+    // the files stay open, the simulation may go on
+    world->flush_buffers();
+    world->end_run_n_iterations_with_error(std::make_exception_ptr(py::python_error()));
   }
 }
 
