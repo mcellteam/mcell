@@ -474,21 +474,21 @@ void DiffuseReactEvent::diffuse_vol_molecule(
         }
       }
       else if (collision.is_wall_collision()) {
-        Molecule& vm_new_ref = p.get_m(vm_id);
-
+        // the callback and the reactions below can add molecules, which invalidates
+        // references to molecules, so always get the diffused molecule by its id here
         Wall& colliding_wall = p.get_wall(collision.colliding_wall_index);
 
         // call callback if the user registered one
-        if (world->get_callbacks().needs_callback_for_mol_wall_hit(colliding_wall.object_id, vm_new_ref.species_id)) {
+        if (world->get_callbacks().needs_callback_for_mol_wall_hit(colliding_wall.object_id, p.get_m(vm_id).species_id)) {
           // prepare part of information
           shared_ptr<API::MolWallHitInfo> info = make_shared<API::MolWallHitInfo>();
-          info->molecule_id = vm_new_ref.id;
+          info->molecule_id = vm_id;
           info->geometry_object_id = colliding_wall.object_id; // I would need Model to be accessible here
           info->partition_wall_index = colliding_wall.index; // here as well
           info->time = elapsed_molecule_time + t_steps * collision.time;
           info->pos3d = collision.pos.to_vec();
           info->time_before_hit = elapsed_molecule_time;
-          info->pos3d_before_hit = vm_new_ref.v.pos.to_vec();
+          info->pos3d_before_hit = p.get_m(vm_id).v.pos.to_vec();
 
           world->get_callbacks().do_mol_wall_hit_callbacks(info);
         }
@@ -497,7 +497,7 @@ void DiffuseReactEvent::diffuse_vol_molecule(
         cout << "Wall collision: \n";
         const GeometryObject* geom_obj = p.get_geometry_object_if_exists(colliding_wall.object_id);
         assert(geom_obj != nullptr);
-        cout << "  mol id: " << vm_new_ref.id << ", species: " << p.all_species.get(vm_new_ref.species_id).name << "\n";
+        cout << "  mol id: " << vm_id << ", species: " << p.get_species(p.get_m(vm_id).species_id).name << "\n";
         cout << "  obj: " << geom_obj->name << ", id: " << geom_obj->id << "\n";
         cout << "  wall id: " << colliding_wall.id << "\n";
         cout << "  time: " << double(world->get_current_iteration()) + collision.time << "\n";
@@ -505,7 +505,7 @@ void DiffuseReactEvent::diffuse_vol_molecule(
 #endif
 
         // check possible reaction with surface molecules
-        if (p.get_species(vm_new_ref.species_id).has_flag(SPECIES_FLAG_CAN_VOLSURF) && colliding_wall.has_initialized_grid()) {
+        if (p.get_species(p.get_m(vm_id).species_id).has_flag(SPECIES_FLAG_CAN_VOLSURF) && colliding_wall.has_initialized_grid()) {
           int collide_res = collide_and_react_with_surf_mol(
               p, collision, r_rate_factor,
               wall_tile_pair_where_created_this_iteration,
@@ -527,13 +527,13 @@ void DiffuseReactEvent::diffuse_vol_molecule(
         }
 
         // check possible reaction with walls
-        if (p.get_species(vm_new_ref.species_id).has_flag(SPECIES_FLAG_CAN_VOLWALL)) {
+        if (p.get_species(p.get_m(vm_id).species_id).has_flag(SPECIES_FLAG_CAN_VOLWALL)) {
           WallRxnResult collide_res = collide_and_react_with_walls(p, collision, r_rate_factor, elapsed_molecule_time, t_steps);
 
           if (collide_res == WallRxnResult::TRANSPARENT) {
             // update molecules' counted volume, time and displacement and continue
             was_defunct = !cross_transparent_wall(
-                p, collision, vm_new_ref, remaining_displacement,
+                p, collision, p.get_m(vm_id), remaining_displacement,
                 t_steps, elapsed_molecule_time, last_hit_wall_index
             );
 
@@ -557,7 +557,7 @@ void DiffuseReactEvent::diffuse_vol_molecule(
           // if a molecule was reflected, changes its position to the reflection point
           int res = CollisionUtils::reflect_from_wall(
               p, collision,
-              vm_new_ref, remaining_displacement, t_steps, last_hit_wall_index
+              p.get_m(vm_id), remaining_displacement, t_steps, last_hit_wall_index
           );
           p.stats.inc_mol_wall_reflections();
           assert(res == 0 && "Periodic box BCs are not supported yet");
@@ -1234,7 +1234,8 @@ inline void DiffuseReactEvent::diffuse_surf_molecule(
   // NOTE: surf-surf reactions on the same wall have higher priority,
   // this must be randomized once intermembrane rxns will be more used
   if (sm_still_exists && species.has_flag(SPECIES_FLAG_CAN_INTERMEMBRANE_SURFSURF) && !species.is_target_only()) {
-    sm_still_exists = react_2D_intermembrane(p, sm, t_steps, diffusion_start_time);
+    // a reaction in react_2D_all_neighbors could have invalidated the reference sm
+    sm_still_exists = react_2D_intermembrane(p, p.get_m(sm_id), t_steps, diffusion_start_time);
   }
 
   if (sm_still_exists) {
@@ -1523,15 +1524,17 @@ bool DiffuseReactEvent::react_2D_intermembrane(
   // molecules birthdays will be this one
   double collision_time = diffusion_start_time;
 
-  bool was_defunct = false;
+  const molecule_id_t sm1_id = sm.id;
   for (const IdDist2Pair& id_dist2_pair: reactants_dist2) {
+    // a reaction in the previous iteration could have invalidated the reference sm
+    Molecule& sm1 = p.get_m(sm1_id);
     Molecule& sm2 = p.get_m(id_dist2_pair.first);
 
     // get what reaction should happen, the default orientation of molecules is UP and
     // also the rxn rule's pattern expects UP
     RxnClassesVector matching_rxn_classes;
     RxnUtils::trigger_bimolecular(
-        p.bng_engine, sm, sm2, sm.s.orientation, sm2.s.orientation, matching_rxn_classes);
+        p.bng_engine, sm1, sm2, sm1.s.orientation, sm2.s.orientation, matching_rxn_classes);
 
     if (matching_rxn_classes.empty()) {
       assert(false && "We already filtered-out molecules that can react");
@@ -1543,7 +1546,7 @@ bool DiffuseReactEvent::react_2D_intermembrane(
     if (matching_rxn_classes.size() == 1) {
       selected_pathway_index = RxnUtils::test_bimolecular(
           p, matching_rxn_classes[0], world->rng,
-          sm, sm2,
+          sm1, sm2,
           // TODO: not sure what to put as scaling coeff
           1,
           0, // local prob factor
@@ -1562,7 +1565,7 @@ bool DiffuseReactEvent::react_2D_intermembrane(
 
     Collision collision = Collision(
         CollisionType::INTERMEMBRANE_SURFMOL_SURFMOL,
-        &p, sm.id, collision_time,
+        &p, sm1_id, collision_time,
         sm2.id,
         matching_rxn_classes[rxn_class_index]
     );
@@ -1571,8 +1574,11 @@ bool DiffuseReactEvent::react_2D_intermembrane(
     int outcome_bimol_result = outcome_bimolecular(
         p, collision, selected_pathway_index, collision_time
     );
+    if (outcome_bimol_result == RX_DESTROY) {
+      return false;
+    }
   }
-  return !was_defunct;
+  return true;
 }
 
 
@@ -1838,7 +1844,14 @@ bool DiffuseReactEvent::react_unimol_single_molecule(
       // orientation front or back is not important
       Vec3 pos = GeometryUtils::uv2xyz(m.s.pos, w, v0);
       Collision collision(CollisionType::WALL_FRONT, &p, m.id, scheduled_time, pos, w.index);
-      return outcome_intersect(p, rxn_classes[idx], pi, collision, scheduled_time);
+      if (outcome_intersect(p, rxn_classes[idx], pi, collision, scheduled_time) == RX_DESTROY) {
+        return false;
+      }
+
+      // the molecule survived, either the reaction keeps it or there was no space for a product,
+      // reschedule its unimol rxn in the same way as in outcome_unimolecular
+      p.get_m(m_id).set_flag(MOLECULE_FLAG_SCHEDULE_UNIMOL_RXN);
+      return true;
     }
   }
 }
