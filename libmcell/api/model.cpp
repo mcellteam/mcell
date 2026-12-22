@@ -17,6 +17,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <set>
 #include <string>
 #include <utility>
@@ -879,6 +880,10 @@ std::vector<int> Model::run_reaction(
   if (m1.is_defunct()) {
     throw RuntimeError("Molecule with id " + to_string(id1) + " was removed.");
   }
+  if (callbacks.is_reactant_in_running_rxn_callback(id1)) {
+    throw RuntimeError("Molecule with id " + to_string(id1) +
+        " is a reactant of the reaction whose callback is running and cannot be used in another reaction.");
+  }
 
   std::vector<int> res;
   if (rxn->is_unimol()) {
@@ -901,23 +906,18 @@ std::vector<int> Model::run_reaction(
     // if we are in a callback, we are probably in a diffuse react event
     BaseEvent* current_event = world->scheduler.get_event_being_executed();
     DiffuseReactEvent* diffuse_react_event;
-    bool using_temporary_event;
+    std::unique_ptr<DiffuseReactEvent> temporary_event;
     if (current_event != nullptr && current_event->type_index == EVENT_TYPE_INDEX_DIFFUSE_REACT) {
       diffuse_react_event = dynamic_cast<DiffuseReactEvent*>(current_event);
-      using_temporary_event = false;
     }
     else {
       // otherwise we will instantiate a new event
-      diffuse_react_event = new DiffuseReactEvent(world);
-      using_temporary_event = true;
+      temporary_event = std::make_unique<DiffuseReactEvent>(world);
+      diffuse_react_event = temporary_event.get();
     }
 
     MoleculeIdsVector product_ids;
     diffuse_react_event->outcome_unimolecular(p, m1, time / world->config.time_unit, rxn_class, index, &product_ids);
-
-    if (using_temporary_event) {
-      delete diffuse_react_event;
-    }
 
     res.insert(res.begin(), product_ids.begin(), product_ids.end());
   }

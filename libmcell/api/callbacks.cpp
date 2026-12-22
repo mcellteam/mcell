@@ -86,20 +86,22 @@ void Callbacks::do_mol_wall_hit_callbacks(std::shared_ptr<MolWallHitInfo> info) 
 
   geometry_object_id_t geometry_object_id = info->geometry_object->geometry_object_id;
 
-  // only one partition for now
-  const MCell::Molecule& m = model->get_world()->get_partition(PARTITION_ID_INITIAL).get_m(info->molecule_id);
+  // only one partition for now,
+  // the species is copied because a callback might add molecules, which invalidates references to molecules
+  const BNG::species_id_t species_id =
+      model->get_world()->get_partition(PARTITION_ID_INITIAL).get_m(info->molecule_id).species_id;
 
   // call callback for all matching registered callbacks
   auto it_specific_geom_obj = mol_wall_hit_callbacks.find(geometry_object_id);
   if (it_specific_geom_obj != mol_wall_hit_callbacks.end()) {
     do_mol_wall_hit_callback_for_specific_and_any_species(
-        info, m.species_id, it_specific_geom_obj->second);
+        info, species_id, it_specific_geom_obj->second);
   }
 
   auto it_any_geom_obj = mol_wall_hit_callbacks.find(GEOMETRY_OBJECT_ID_INVALID);
   if (it_any_geom_obj != mol_wall_hit_callbacks.end()) {
     do_mol_wall_hit_callback_for_specific_and_any_species(
-        info, m.species_id, it_any_geom_obj->second);
+        info, species_id, it_any_geom_obj->second);
   }
 }
 
@@ -174,6 +176,19 @@ bool Callbacks::do_rxn_callback(std::shared_ptr<ReactionInfo> info) {
     info->wall_index = info->geometry_object->get_object_wall_index(info->partition_wall_index);
     info->pos2d = mult_vec(info->pos2d, model->get_world()->config.length_unit);
   }
+
+  // the reactants are in use until the callback returns or raises an error
+  struct RunningRxnReactants {
+    RunningRxnReactants(std::vector<molecule_id_t>& ids_, const std::vector<int>& reactant_ids) :
+      ids(ids_), orig_size(ids_.size()) {
+      ids.insert(ids.end(), reactant_ids.begin(), reactant_ids.end());
+    }
+    ~RunningRxnReactants() {
+      ids.resize(orig_size);
+    }
+    std::vector<molecule_id_t>& ids;
+    const size_t orig_size;
+  } running_rxn_reactants(running_rxn_reactant_ids, info->reactant_ids);
 
   // acquire GIL before calling Python code
   py::gil_scoped_acquire acquire;

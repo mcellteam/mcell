@@ -622,9 +622,14 @@ public:
 
     // remove from grid if it was not already removed
     if (m.is_surf() && m.s.grid_tile_index != TILE_INDEX_INVALID) {
-      Grid& g = get_wall(m.s.wall_index).grid;
-      g.reset_molecule_tile(m.s.grid_tile_index);
+      free_surface_molecule_tile(m);
     }
+  }
+
+  /// Takes the surface molecule `m` off its tile, so that another molecule can be placed there.
+  void free_surface_molecule_tile(Molecule& m) {
+    get_wall(m.s.wall_index).grid.reset_molecule_tile(m.s.grid_tile_index);
+    m.s.grid_tile_index = TILE_INDEX_INVALID;
   }
 
 
@@ -1044,6 +1049,14 @@ public:
     }
   }
 
+  /// Takes back one call of `inc_rxn_in_volume_occured_count` with the same arguments.
+  void dec_rxn_in_volume_occured_count(
+      const BNG::rxn_rule_id_t rxn_id, const counted_volume_index_t counted_volume_index) {
+    uint& count = rxn_counts_per_counted_volume[rxn_id][counted_volume_index];
+    release_assert(count > 0);
+    count--;
+  }
+
   const CountInGeomObjectMap& get_rxn_in_volume_count_map(const BNG::rxn_rule_id_t rxn_rule_id) {
     // creates a new map if it was not created before
     return rxn_counts_per_counted_volume[rxn_rule_id];
@@ -1061,6 +1074,13 @@ public:
     else {
       it_wall->second++;
     }
+  }
+
+  /// Takes back one call of `inc_rxn_on_surface_occured_count` with the same arguments.
+  void dec_rxn_on_surface_occured_count(const BNG::rxn_rule_id_t rxn_id, const wall_index_t wall_index) {
+    uint& count = rxn_counts_per_wall_volume[rxn_id][wall_index];
+    release_assert(count > 0);
+    count--;
   }
 
   const CountInGeomObjectMap& get_rxn_on_surface_count_map(const BNG::rxn_rule_id_t rxn_rule_id) {

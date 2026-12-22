@@ -1172,8 +1172,11 @@ inline void DiffuseReactEvent::diffuse_surf_molecule(
           assert(absorb_now_rxn_class->get_num_pathways() == 1);
           bool kept = outcome_unimolecular(
               p, p.get_m(sm_id), diffusion_start_time, absorb_now_rxn_class, 0, nullptr);
-          assert(!kept);
-          return;
+          if (!kept) {
+            return;
+          }
+          // a callback cancelled the reaction, the molecule stays where it is in this time step
+          break;
         }
 
         continue; /* Something went wrong--try again */
@@ -1228,7 +1231,8 @@ inline void DiffuseReactEvent::diffuse_surf_molecule(
     assert(!species.has_flag(SPECIES_MOL_FLAG_TARGET_ONLY) && "Not sure what to do here");
     // the time t_steps should tell when the reaction occurred and it is quite weird because
     // it has nothing to do with the time spent diffusing
-    sm_still_exists = react_2D_all_neighbors(p, sm, t_steps, diffusion_start_time);
+    // a reaction at a region's border that a callback cancelled could have invalidated the reference sm
+    sm_still_exists = react_2D_all_neighbors(p, p.get_m(sm_id), t_steps, diffusion_start_time);
   }
 
   // NOTE: surf-surf reactions on the same wall have higher priority,
@@ -2471,6 +2475,69 @@ orientation_t DiffuseReactEvent::determine_orientation_depending_on_surf_comp(
 }
 
 
+/// what a reaction can change in a surface reactant before its callback is called
+struct SurfReactantState {
+  molecule_id_t id; ///< the reactant
+  tile_index_t tile_index; ///< the tile it is on before the reaction
+  orientation_t orientation; ///< its orientation before the reaction
+};
+typedef small_vector<SurfReactantState> SurfReactantStatesVector; ///< the surface reactants of one reaction
+
+
+// Puts back what a reaction changed before its callback was called, as if the reaction had not
+// happened: products are removed, reactants stay, and the reaction is not counted.
+// Only the random numbers that the reaction used are not put back.
+static void undo_rxn(
+    Partition& p,
+    const Collision& collision,
+    const RxnRule* rxn,
+    const SurfReactantStatesVector& orig_surf_reactants,
+    MoleculeIdsVector& product_ids // is cleared
+) {
+  for (molecule_id_t id: product_ids) {
+    // the reaction's products contain also the reactants that it keeps,
+    // and the callback might have already used a product in another reaction
+    Molecule& m = p.get_m(id);
+    if (id != collision.diffused_molecule_id && id != collision.colliding_molecule_id && !m.is_defunct()) {
+      p.set_molecule_as_defunct(m);
+    }
+  }
+  product_ids.clear();
+
+  for (const SurfReactantState& orig: orig_surf_reactants) {
+    Molecule& m = p.get_m(orig.id);
+    if (m.is_defunct()) {
+      // the callback removed it
+      continue;
+    }
+    m.s.orientation = orig.orientation;
+
+    if (m.s.grid_tile_index == TILE_INDEX_INVALID) {
+      // a product took the tile, and if the callback used this product in another reaction,
+      // the product of that reaction may be there now
+      Grid& grid = p.get_wall(m.s.wall_index).grid;
+      molecule_id_t id_on_tile = grid.get_molecule_on_tile(orig.tile_index);
+      if (id_on_tile != MOLECULE_ID_INVALID) {
+        p.set_molecule_as_defunct(p.get_m(id_on_tile));
+      }
+      grid.set_molecule_tile(orig.tile_index, orig.id);
+      m.s.grid_tile_index = orig.tile_index;
+    }
+  }
+
+  if (rxn->is_counted()) {
+    // counted for the diffused molecule, see outcome_products_random
+    const Molecule& m = p.get_m(collision.diffused_molecule_id);
+    if (m.is_vol()) {
+      p.dec_rxn_in_volume_occured_count(rxn->id, m.v.counted_volume_index);
+    }
+    else {
+      p.dec_rxn_on_surface_occured_count(rxn->id, m.s.wall_index);
+    }
+  }
+}
+
+
 // WARNING: might invalidate references
 // might return RX_BLOCKED
 // TODO: refactor, split into multiple functions
@@ -2605,8 +2672,7 @@ int DiffuseReactEvent::outcome_products_random(
       "Either both wall and tile index must be valid or both must be invalid"
   );
   if (surf_reac != nullptr) {
-    // we need to remember this value now because surf_reac's grid tile is freed a bit later to make a place for
-    // new product
+    // we need to remember this value now because a new product might take surf_reac's grid tile a bit later
     surf_reac_wall_tile.wall_index = surf_reac->s.wall_index;
     surf_reac_wall_tile.tile_index = surf_reac->s.grid_tile_index;
   }
@@ -2627,15 +2693,12 @@ int DiffuseReactEvent::outcome_products_random(
     }
   }
 
-  // free up tiles that we are probably going to reuse
-  if (reacA->is_surf() && !keep_reacA) {
-    p.get_wall(reacA->s.wall_index).grid.reset_molecule_tile(reacA->s.grid_tile_index);
-    reacA->s.grid_tile_index = TILE_INDEX_INVALID;
-  }
-
-  if (reacB != nullptr && reacB->is_surf() && !keep_reacB) {
-    p.get_wall(reacB->s.wall_index).grid.reset_molecule_tile(reacB->s.grid_tile_index);
-    reacB->s.grid_tile_index = TILE_INDEX_INVALID;
+  // remember the surface reactants as they are now, the callback might cancel this reaction
+  SurfReactantStatesVector orig_surf_reactants;
+  for (const Molecule* reac: {reacA, reacB}) {
+    if (reac != nullptr && reac->is_surf()) {
+      orig_surf_reactants.push_back(SurfReactantState{reac->id, reac->s.grid_tile_index, reac->s.orientation});
+    }
   }
 
   // remember reactant IDs
@@ -2919,6 +2982,13 @@ int DiffuseReactEvent::outcome_products_random(
       // returned molecule has its id set
       Molecule& new_sm = p.add_surface_molecule(sm_to_add);
       Grid& grid = p.get_wall(new_grid_pos.wall_index).grid;
+      molecule_id_t id_on_tile = grid.get_molecule_on_tile(new_sm.s.grid_tile_index);
+      if (id_on_tile != MOLECULE_ID_INVALID) {
+        // the product takes the tile of a reactant that this reaction uses up,
+        // the other reactants keep their tiles until they are removed
+        assert((id_on_tile == reacA_id && !keep_reacA) || (id_on_tile == reacB_id && !keep_reacB));
+        p.free_surface_molecule_tile(p.get_m(id_on_tile));
+      }
       grid.set_molecule_tile(new_sm.s.grid_tile_index, new_sm.id);
       new_m_id = new_sm.id;
 
@@ -2945,29 +3015,24 @@ int DiffuseReactEvent::outcome_products_random(
     surf_reac = (surf_reac_id != MOLECULE_ID_INVALID) ? &p.get_m(surf_reac_id) : nullptr;
   } // end for - product creation
 
-  // this is a safe point where we can manipulate contents of this event
+  // this is a safe point where we can manipulate contents of this event,
+  // the callback might add molecules, so reacA, reacB and surf_reac must not be used after it
   bool cancel_reaction;
-  handle_rxn_callback(p, collision, time, rxn, reacA, reacB, product_ids, cancel_reaction);
+  try {
+    handle_rxn_callback(p, collision, time, rxn, reacA, reacB, product_ids, cancel_reaction);
+  }
+  catch (...) {
+    // the callback raised an error, do not leave the reaction half done
+    undo_rxn(p, collision, rxn, orig_surf_reactants, product_ids);
+    throw;
+  }
+
   if (cancel_reaction) {
-    // user requested to cancel the reaction, we must keep both reactants and remove products
-    set<molecule_id_t> reactant_ids;
-    reactant_ids.insert(reacA->id);
-    if (reacB != nullptr) {
-      reactant_ids.insert(reacB->id);
-    }
-
-    for (molecule_id_t prod_id: product_ids) {
-      // the product to be removed must not be a maintained reactant
-      if (reactant_ids.count(prod_id) == 0) {
-        // remove created products
-        p.set_molecule_as_defunct(p.get_m(prod_id));
-      }
-    }
-
+    undo_rxn(p, collision, rxn, orig_surf_reactants, product_ids);
     keep_reacA = true;
-    if (reacB != nullptr) {
-      keep_reacB = true;
-    }
+    keep_reacB = true;
+    // a volume molecule that would have passed through the wall does not
+    res = RX_A_OK;
   }
 
   if (optional_product_ids != nullptr) {
@@ -3019,21 +3084,20 @@ bool DiffuseReactEvent::outcome_unimolecular(
     Collision collision(
         CollisionType::UNIMOLECULAR, &p, m.id, scheduled_time, pos, rxn_class);
 
-    bool ignoredA, ignoredB;
+    bool keep_reacA, ignoredB;
     // creates new molecule(s) as output of the unimolecular reaction
     // !! might invalidate references (we might reorder defuncting and outcome call later)
     // we are not counting unimol rxns in p.stats because they cannot be missed
     int outcome_res = outcome_products_random(
-        p, collision, scheduled_time, pathway_index, ignoredA, ignoredB, optional_product_ids);
+        p, collision, scheduled_time, pathway_index, keep_reacA, ignoredB, optional_product_ids);
     assert(outcome_res == RX_A_OK || outcome_res == RX_BLOCKED);
 
     Molecule& m_new_ref = p.get_m(id);
 
-    const RxnRule* unimol_rx = rxn_class->get_rxn_for_pathway(pathway_index);
-
     // and defunct this molecule if it was not kept
-    assert(unimol_rx->reactants.size() == 1 || unimol_rx->is_absorptive_region_rxn());
-    if (outcome_res != RX_BLOCKED && !unimol_rx->is_simple_cplx_reactant_on_both_sides_of_rxn_w_identical_compartments(0)) {
+    assert(rxn_class->get_rxn_for_pathway(pathway_index)->reactants.size() == 1 ||
+        rxn_class->get_rxn_for_pathway(pathway_index)->is_absorptive_region_rxn());
+    if (outcome_res != RX_BLOCKED && !keep_reacA) {
 #ifdef DEBUG_RXNS
       DUMP_CONDITION4(
         m_new_ref.id,

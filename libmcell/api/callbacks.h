@@ -12,6 +12,7 @@
 #ifndef LIBMCELL_API_CALLBACKS_H_
 #define LIBMCELL_API_CALLBACKS_H_
 
+#include <algorithm>
 #include <functional>
 #include <thread>
 #include <vector>
@@ -169,6 +170,13 @@ public:
   // returns true if reaction should be cancelled
   bool do_rxn_callback(std::shared_ptr<ReactionInfo> info);
 
+  /// Returns true if the molecule `id` is a reactant of a reaction whose callback is running.
+  /// Such a reaction isn't finished: it still removes the reactant, or the callback cancels it.
+  bool is_reactant_in_running_rxn_callback(const molecule_id_t id) const {
+    return std::find(running_rxn_reactant_ids.begin(), running_rxn_reactant_ids.end(), id) !=
+        running_rxn_reactant_ids.end();
+  }
+
   // how many callbacks are registered, recorded in a checkpoint because it
   // cannot save Python functions
   /// the number of functions registered with Model.register_reaction_callback
@@ -235,6 +243,10 @@ private:
 
 
   std::map<BNG::rxn_rule_id_t, RxnCallbackInfo> rxn_callbacks;
+
+  // reactants of all reactions whose callbacks are running, a callback can run
+  // another reaction that has a callback
+  std::vector<molecule_id_t> running_rxn_reactant_ids;
 
   typedef std::map<BNG::species_id_t, MolWallHitCallbackInfo> SpeciesMolWallHitCallbackInfoMap;
   std::map<geometry_object_id_t, SpeciesMolWallHitCallbackInfoMap> mol_wall_hit_callbacks;

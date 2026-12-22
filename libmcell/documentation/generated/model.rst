@@ -296,7 +296,11 @@ run_reaction (reaction_rule: ReactionRule, reactant_ids: List[int], time: float)
 
 
   | Run a single reaction on reactants. Callbacks will be called if they are registered for the given reaction.
-  | Returns a list of product IDs.
+  | Returns a list of product IDs, which is empty when a callback cancelled the reaction.
+  | When a callback raises an error, the reaction is cancelled and this method raises the error;
+  | the simulation can go on.
+  | A reaction callback cannot run a reaction on the reactants of the reaction it was called for,
+  | this is refused with RuntimeError.
   | Note\: only unimolecular reactions are currently supported.
 
 * | reaction_rule: ReactionRule
@@ -504,7 +508,9 @@ register_reaction_callback (function: Callable, # std::function<py::object(std::
   | Unlimited number of reaction callbacks is allowed. 
   | May be called only after model initialization because it internally uses 
   | reaction rule ids that are set during the initialization. 
-  | If the function raises an error, the simulation can't go on, see Model.run_iterations.
+  | If the function raises an error, the reaction is cancelled, and Model.run_iterations or
+  | Model.run_reaction raises the error. When Model.run_iterations raised it, the simulation
+  | can't go on, see there.
 
 * | function: Callable, # std::function<py::object(std::shared_ptr<ReactionInfo>, py::object)>
   | Callback function to be called. 
@@ -513,8 +519,8 @@ register_reaction_callback (function: Callable, # std::function<py::object(std::
   | It is also allowed to return a boolean value from the callbck function.
   | If False or None is returned the reaction proceeds and reactants are removed 
   | (unless they were kept by the reaction such as with reaction A + B -> A + C).
-  | If True is returned, the reaction is cancelled, reactants are kept and products 
-  | are removed.         
+  | If True is returned, the reaction is cancelled as if it had not happened\: the reactants
+  | stay as they were, the products are removed, and the reaction is not counted.
   | No return is needed in the callback function since Python 
   | automatically returns None that is cast to False.
 
