@@ -569,20 +569,8 @@ static pos_t find_closest_wall_any_object(
   pos_t best_d2 = DBL_GIGANTIC;
   best_wall_pos2d = Vec2(0);
 
-  // find which subpartitions we need to check
-  pos_t search_d = sqrt_p(search_d2);
-  IVec3 subpart_indices;
-  p.get_subpart_3d_indices(pos, subpart_indices);
-  SubpartIndicesSet crossed_subpart_indices;
-  crossed_subpart_indices.insert(p.get_subpart_index_from_3d_indices(subpart_indices));
-  CollisionUtils::collect_neighboring_subparts(
-      p, pos, subpart_indices, search_d, p.config.subpart_edge_length,
-      crossed_subpart_indices
-  );
-
-  for (subpart_index_t subpart_index: crossed_subpart_indices) {
-    const WallsInSubpart& walls_in_subpart = p.get_subpart_wall_indices(subpart_index);
-    for (wall_index_t wi: walls_in_subpart) {
+  auto check_walls_in_subpart = [&](const subpart_index_t subpart_index) {
+    for (wall_index_t wi: p.get_subpart_wall_indices(subpart_index)) {
       Wall& w = p.get_wall(wi);
 
       if (must_have_at_least_one_tile && !w.has_initialized_grid()) {
@@ -601,6 +589,22 @@ static pos_t find_closest_wall_any_object(
         best_wall_index = w.index;
         best_wall_pos2d = wall_pos2d;
       }
+    }
+  };
+
+  // the subpartition of the position first, a wall found there limits how far we have to look
+  SubpartIndicesVector subpart_indices;
+  CollisionUtils::collect_subparts_within_distance(p, pos, 0, subpart_indices);
+  assert(subpart_indices.size() == 1);
+  const subpart_index_t first_subpart_index = subpart_indices[0];
+  check_walls_in_subpart(first_subpart_index);
+
+  subpart_indices.clear();
+  CollisionUtils::collect_subparts_within_distance(
+      p, pos, sqrt_p(min(search_d2, best_d2)), subpart_indices);
+  for (subpart_index_t subpart_index: subpart_indices) {
+    if (subpart_index != first_subpart_index) {
+      check_walls_in_subpart(subpart_index);
     }
   }
 
