@@ -35,6 +35,8 @@ namespace CollisionUtils {
 
 // This function checks if any of the neighboring subpartitions are within radius
 // from pos and inserts them into crossed_subparition_indices
+// rxn_radius must be at most half of subpart_edge_len because only one neighbor is taken
+// along each axis, collect_subparts_within_distance has no such limit
 static inline void __attribute__((always_inline)) collect_neighboring_subparts(
     const Partition& p,
     const Vec3& pos,
@@ -118,6 +120,33 @@ static inline void __attribute__((always_inline)) collect_neighboring_subparts(
   if (x_dir_used != 0 && y_dir_used != 0 && z_dir_used != 0) {
     crossed_subpart_indices.insert(
         p.get_subpart_index_from_3d_indices(subpart_indices.x + x_dir_used, subpart_indices.y + y_dir_used, subpart_indices.z + z_dir_used));
+  }
+}
+
+
+/// appends the indices of all subpartitions that a cube around `pos` touches; `distance` is half of
+/// the cube's edge and can be larger than a subpartition, 0 gives the subpartition of `pos`;
+/// outside of the partition, the closest subpartitions are taken
+static inline void collect_subparts_within_distance(
+    const Partition& p,
+    const Vec3& pos,
+    const pos_t distance,
+    SubpartIndicesVector& subpart_indices
+) {
+  const Vec3 rel_pos = pos - p.get_origin_corner();
+  const Vec3 subpart_edge_len_rcp(p.config.subpart_edge_length_rcp);
+  const glm_vec3_t last_index(p.config.num_subparts_per_partition_edge - 1);
+
+  // limited to the partition before the conversion to integers, a large distance would not fit
+  const IVec3 llf = glm::clamp((rel_pos - Vec3(distance)) * subpart_edge_len_rcp, glm_vec3_t(0), last_index);
+  const IVec3 urb = glm::clamp((rel_pos + Vec3(distance)) * subpart_edge_len_rcp, glm_vec3_t(0), last_index);
+
+  for (int z = llf.z; z <= urb.z; z++) {
+    for (int y = llf.y; y <= urb.y; y++) {
+      for (int x = llf.x; x <= urb.x; x++) {
+        subpart_indices.push_back(p.get_subpart_index_from_3d_indices(x, y, z));
+      }
+    }
   }
 }
 

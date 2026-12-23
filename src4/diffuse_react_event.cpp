@@ -1426,12 +1426,6 @@ bool DiffuseReactEvent::react_2D_intermembrane(
   // get 3d position
   Vec3 reac1_pos3d = GeometryUtils::uv2xyz(sm.s.pos, w1, w1_vert0);
 
-  // which subpart are we in?
-  // we check walls whose part is in the current subpartition, not the neighbors
-  IVec3 subpart_indices;
-  p.get_subpart_3d_indices(reac1_pos3d, subpart_indices);
-  subpart_index_t subpart_index = p.get_subpart_index_from_3d_indices(subpart_indices);
-
   // with what species we may react? (this should be cached)
   const BNG::SpeciesRxnClassesMap* rxns_classes_map =
       p.get_all_rxns().get_bimol_rxns_for_reactant(sm.species_id);
@@ -1457,21 +1451,17 @@ bool DiffuseReactEvent::react_2D_intermembrane(
   typedef pair<molecule_id_t, pos_t> IdDist2Pair;
   small_vector<IdDist2Pair> reactants_dist2;
 
-  // get neighboring subparts - this is necessary because
-  // subpartitioning can put a boundary right between membranes
-  SubpartIndicesSet subpart_indices_set;
-  CollisionUtils::collect_neighboring_subparts(
-      p, reac1_pos3d, subpart_indices, p.config.intermembrane_rxn_radius_3d, p.config.subpart_edge_length,
-      subpart_indices_set
+  // get all subparts within the interaction radius, not only the one we are in - this is
+  // necessary because subpartitioning can put a boundary right between membranes
+  SubpartIndicesVector subparts_within_radius;
+  CollisionUtils::collect_subparts_within_distance(
+      p, reac1_pos3d, p.config.intermembrane_rxn_radius_3d, subparts_within_radius
   );
-  // and include current subpart
-  subpart_indices_set.insert(subpart_index);
 
   // collect walls (this can be also somehow pre-computed)
   uint_set<wall_index_t> wall_indices;
-  for (subpart_index_t si: subpart_indices_set) {
-    // for each wall in this subpart that belongs to a different object
-    const WallsInSubpart& subpart_wall_indices = p.get_subpart_wall_indices(subpart_index);
+  for (subpart_index_t si: subparts_within_radius) {
+    const WallsInSubpart& subpart_wall_indices = p.get_subpart_wall_indices(si);
     wall_indices.insert(subpart_wall_indices.begin(), subpart_wall_indices.end());
   }
 
